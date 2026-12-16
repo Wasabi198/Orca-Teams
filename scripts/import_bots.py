@@ -131,7 +131,7 @@ def check_name(name, names):
 
 
 def install(base, plan, output, apply):
-    desktop = LOCAL / 'desktop-v016/resources/app.asar.unpacked/out'
+    desktop = LOCAL / 'desktop-v018/resources/app.asar.unpacked/out'
     require(json.loads((desktop / 'package.json').read_bytes())['version'] == '1.4.310', 'Wrong version')
     runtime = Path((LOCAL / 'shared-profile.txt').read_text('utf-8-sig').strip())
     profile = runtime / 'profile'

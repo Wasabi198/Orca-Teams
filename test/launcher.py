@@ -21,7 +21,7 @@ def sandbox_checks(base):
     # Both desktop paths contain empty placeholders. Intercept the launch in the copy.
     scripts = base / 'scripts'
     scripts.mkdir()
-    custom = base / '.local/desktop-v016/Orca.exe'
+    custom = base / '.local/desktop-v018/Orca.exe'
     official = base / 'stock/Programs/orca/Orca.exe'
     for exe in (custom, official):
         exe.parent.mkdir(parents=True)
@@ -34,6 +34,13 @@ def sandbox_checks(base):
     cli = package/'app/resources/codex.exe'
     cli.parent.mkdir(parents=True)
     cli.touch()
+    userdir=base/'sample profile'
+    bad=userdir/'.local/bin/opencode.exe'
+    good=userdir/'.opencode/bin/opencode.exe'
+    for target in (bad,good):
+        target.parent.mkdir(parents=True)
+    bad.write_bytes(b'Not Found')
+    shutil.copyfile(system/'where.exe',good)
     source = (root/'scripts/Start-Teams.ps1').read_text(encoding='ascii')
     assert source.count('& $exe $argument') == 1
     spy = r"""
@@ -47,6 +54,8 @@ def sandbox_checks(base):
         if ($env:APPDATA -ne "$r\Roaming" -or $env:LOCALAPPDATA -ne "$r\Local") {exit 9}
         if ($env:ORCA_ENVIRONMENT -or $env:ORCA_PAIRING_CODE) {exit 10}
         if ((Get-Command codex.exe -CommandType Application).Source -ne $env:EXPECT_CLI) {exit 11}
+        if ((Get-Command opencode.exe -CommandType Application).Source -ne $env:EXPECT_OPENCODE) {exit 12}
+        if (-not $Official -and $env:ORCA_TEAMS_TOAST_MODE -notin @('inbox','system','unknown')) {exit 13}
         Write-Output 'dispatch ok'
     }
     Test-Dispatch $argument
@@ -57,6 +66,7 @@ def sandbox_checks(base):
     (scripts/'Start-Teams.ps1').write_text(source, encoding='ascii')
     teams, stock, trial = [base/f'Start-{m}.cmd' for m in ('Teams','Official','Test')]
     env = dict(LOCALAPPDATA=str(base/'stock'), ORCA_USER_DATA_PATH='ignored',
+               USERPROFILE=str(userdir), EXPECT_OPENCODE=str(good),
                MOCK_PACKAGE=str(package), EXPECT_CLI=str(cli),
                ORCA_PAIRING_CODE='synthetic', ORCA_ENVIRONMENT='synthetic')
     pointer = base/'.local/shared-profile.txt'
@@ -80,6 +90,10 @@ def sandbox_checks(base):
     for cmd,exe,data in ((teams,custom,shared/'profile'),(stock,official,shared/'profile'),(trial,custom,isolated)):
         code,out = run(cmd,overrides=dict(env, EXPECT_EXE=str(exe), EXPECT_DATA=str(data)))
         assert code == 0 and 'dispatch ok' in out, (code,out)
+    assert bad.read_bytes()==b'Not Found'
+    bad.write_bytes(b'otherfile')
+    code,out=run(teams,'--check',overrides=env)
+    assert code==0 and 'valid executable preferred' not in out
     assert isolated.is_dir() and before == set(shared.rglob('*'))
     print('PASS shared custom + official, isolated test, explicit profile, missing data, Unicode dispatch')
 

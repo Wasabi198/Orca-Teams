@@ -19,6 +19,8 @@ class Probe {
     if(Environment.GetEnvironmentVariable("ORCA_STATE_DIR")!=data)return 10;
     if(!Console.IsOutputRedirected||!Console.IsErrorRedirected)return 11;
     if(Environment.GetEnvironmentVariable("ORCA_PAIRING_CODE")!=null)return 12;
+    if(Environment.GetEnvironmentVariable("EXPECT_MODE")=="custom"&&
+       String.IsNullOrEmpty(Environment.GetEnvironmentVariable("ORCA_TEAMS_TOAST_MODE")))return 13;
     Console.WriteLine("private-sample do not copy");
     for(int i=0;i<2000;i++)Console.Error.WriteLine("libpng warning: private-sample");
     Console.Error.WriteLine("notification failed to show private-sample");
@@ -56,7 +58,7 @@ function Get-AppxPackage {return @()}
         env=dict(os.environ,TEMP=tmp,TMP=tmp,LOCALAPPDATA=str(base/'stock'),ORCA_PAIRING_CODE='fake')
         sp.run([str(CSC),'/nologo','/target:exe','/out:Probe.exe','Probe.cs'],cwd=tmp,env=env,check=True,creationflags=sp.CREATE_NO_WINDOW)
         local=base/'.local'
-        for exe in (local/'desktop-v016/Orca.exe',base/'stock/Programs/orca/Orca.exe'):
+        for exe in (local/'desktop-v018/Orca.exe',base/'stock/Programs/orca/Orca.exe'):
             exe.parent.mkdir(parents=True)
             shutil.copyfile(base/'Probe.exe',exe)
         profile=base/'资料 & data'
@@ -69,7 +71,7 @@ function Get-AppxPackage {return @()}
             (profile/sub).mkdir(parents=True)
         (local/'shared-profile.txt').write_text(str(profile),encoding='utf8')
         for i,mode in enumerate(('custom','official','test')):
-            run(i,0,EXPECT=str(local/'profile/data' if i==2 else profile/'profile'))
+            run(i,0,EXPECT_MODE=mode,EXPECT=str(local/'profile/data' if i==2 else profile/'profile'))
             logs=(local/'logs'/f'{mode}.log').read_text()
             assert 'private-sample' not in logs and str(base) not in logs
             assert 'exit-0' in logs and logs.count('image-profile-warning')==1 and 'notification-blocked' in logs
@@ -86,8 +88,8 @@ function Get-AppxPackage {return @()}
             (fixture/'data').mkdir()
             assets=(build.APP/build.RENDER).as_uri()+'/'
             (fixture/'fixture.html').write_text(desktop.PAGE.replace('BASE',json.dumps(assets)),encoding='utf8')
-            assert "desktop-v016" in launch
-            (scripts/'Start-Teams.ps1').write_text(launch.replace('desktop-v016','electron-check'),encoding='ascii')
+            assert "desktop-v018" in launch
+            (scripts/'Start-Teams.ps1').write_text(launch.replace('desktop-v018','electron-check'),encoding='ascii')
             for key in list(env):
                 if key.startswith(('ORCA_', 'ELECTRON_')):del env[key]
             env.update(USERPROFILE=tmp,HOME=tmp,APPDATA=tmp)

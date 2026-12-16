@@ -1,6 +1,6 @@
 # Orca Teams
 
-0.1.7 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
+0.1.8 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
 
 ## 日常入口
 
@@ -27,6 +27,12 @@
 [图形启动器](scripts/QuietLauncher.cs) 以 Windows GUI 子系统运行。它启动隐藏的 PowerShell 执行原有资料校验和进程保护，在客户端运行期间保留一个接收输出的后台进程。只有 Orca 主程序会正常显示。Orca 内部用户主动启动的终端、插件或其他程序自行创建的窗口不受此设置影响。
 
 `.local/logs/` 下的 custom.log、official.log 和 test.log 只保留 UTC 时间、启动与退出码，以及网络解析、通知失败等固定诊断类别。同一类别每分钟最多一次，约 256 KiB 时滚动保留一份旧日志。不会把原始输出、聊天内容、账号资料或启动参数写入这些文件。日志目录未纳入 Git。
+
+### Windows 通知与命令检测
+
+定制版启动时通过 Windows 通知接口读取当前用户和应用的授权状态。系统明确禁用时，任务提醒沿用 Orca 的未读记录并跳过系统弹窗。没有修改 Windows 开关。授权状态未知时保留原来的分发路径。Windows 设置有变动后需要重启定制版重新读取。使用 `Start-Teams.cmd --check` 可查看本次检测结果。
+
+如果用户目录下 `.local/bin/opencode.exe` 是内容恰为 `Not Found` 的失败下载，而 `.opencode/bin/opencode.exe` 有 Windows 可执行文件头，启动器会优先选择后者。已有其他可用命令路径时不干预。该检查只处理命令发现，不能代替对来源和签名的验证。修正仅在客户端进程内生效。
 
 ## 定制侧栏
 
@@ -57,6 +63,8 @@ python -B scripts/build.py --check
 python -B scripts/build.py
 .\Start-Test.cmd --check
 python -B test/launcher.py
+python -B test/dispatch.py
+python -B test/runtime_diagnostics.py
 python -B test/quiet.py --electron
 node --test test/*.test.mjs
 python -B test/screen.py
@@ -64,7 +72,7 @@ python -B test/renderer.py
 python -B test/desktop.py
 ```
 
-[组装脚本](scripts/build.py)读取本机安装和四个渲染模块的 SHA-256 指纹，将运行文件部署到本地 .local/desktop-v016，在副本内扩展渲染层并同步生成 ASAR 文件清单和分块哈希。存在旧副本时，校验一致的静态文件在两版之间用 NTFS 硬链接共享，不能就地编辑这些文件。独立保存四个有改动的包文件，旧版仍可保留。不会覆盖原版，不包含自动升级配置。此版本依赖指定构建的内部接口。上游改变后应重新确认入口、项目绑定、文件接口和权限并复测。不要在桌面副本运行中重新组装。
+[组装脚本](scripts/build.py)检查本机安装及渲染和通知模块的 SHA-256 指纹，将运行文件部署到本地 .local/desktop-v018，在副本内扩展渲染层、增加系统通知状态检查，并同步生成 ASAR 文件清单和分块哈希。存在旧副本时，校验一致的静态文件在两版之间用 NTFS 硬链接共享，不能就地编辑这些文件。独立保存四个有改动的包文件，旧版仍可保留。不会覆盖原版，不包含自动升级配置。此版本依赖指定构建的内部接口。上游改变后应重新确认入口、项目绑定、文件接口和权限并复测。不要在桌面副本运行中重新组装。
 
 如需临时指定其他团队，请先保存工作、备份资料并完全退出两版 Orca。可以在明确指定资料根路径后运行 `.\Start-Teams.cmd --existing "<资料根目录>"`。此选项要求已有 profile、home/.orca、Roaming、Local 和 temp，使用原有资料，应用可能写入正常使用状态。独立试用不需要这个选项。
 

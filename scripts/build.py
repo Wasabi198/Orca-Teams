@@ -7,9 +7,9 @@ import json,os,shutil,hashlib,struct,subprocess,sys,re
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
-import archive
+import archive,notification_policy
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v016'
+APP = LOCAL / 'desktop-v018'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
@@ -67,7 +67,8 @@ function useTeamAge({hostId,workspaceId,age,windowBadge}){
  b+='\nimport {localTeamApi} from "./'+MAIN+'";\n'
  b+='const renderTeams=(()=>{\n'+'\n'.join(module(n) for n in ['core','ages','panel','adapter'])
  b+='\nreturn connect(Q,k,localTeamApi,'+json.dumps(source('panel.css'))+',{Avatar:ln,GroupFaces:Zr,layoutFaces:Xr,resolveMembers:zt,AgeContext:TeamAgeContext});})();\n'
- for body in (a,b,row):
+ policy=notification_policy.transform(notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes()))
+ for body in (a,b,row,policy.decode('utf8')):
   subprocess.run(['node','--input-type=module','--check'],input=body.encode(),check=True,creationflags=subprocess.CREATE_NO_WINDOW)
  return {MAIN:a.encode(),SIDE:b.encode(),ROW:row.encode()}
 def ensure_local():
@@ -77,7 +78,10 @@ def packaged(files):
  return {'out/renderer/assets/'+name:body for name,body in files.items()}
 def verify_install(folder=APP):
  modules={name:(folder/RENDER/name).read_bytes() for name in (MAIN,SIDE,ROW)}
- archive.verify((folder/'resources/app.asar').read_bytes(),packaged(modules))
+ data=(folder/'resources/app.asar').read_bytes()
+ archive.verify(data,packaged(modules))
+ original=notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes())
+ if notification_policy.extract(data)!=notification_policy.transform(original):raise RuntimeError('Notification gate mismatch')
  return modules
 def stage_static(src,dst):
  # The older independent desktop and this one only share unmodified static files.
@@ -95,9 +99,10 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v016.owned'
+ marker=LOCAL/'desktop-v018.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
- rebuilt=archive.update(source,packaged(files))
+ patched=notification_policy.update(source)
+ rebuilt=archive.update(patched,packaged(files))
  archive.verify(rebuilt,packaged(files))
  if not APP.exists():
   needed=210 if (BASE/'Orca.exe').is_file() else 1190
@@ -114,7 +119,7 @@ def assemble():
  if APP.resolve()!=APP or (APP/RENDER).resolve()!=(APP/RENDER):raise RuntimeError('Unexpected link')
  meta=APP/'resources/app.asar'
  current=meta.read_bytes()
- if current!=source and current!=archive.update(source,packaged(verify_install())):raise RuntimeError('Version mismatch')
+ if current!=source and current!=archive.update(patched,packaged(verify_install())):raise RuntimeError('Version mismatch')
  for name,body in [*((RENDER/n,b) for n,b in files.items()),(Path('resources/app.asar'),rebuilt)]:
   dst=APP/name
   if dst.is_symlink() or dst.stat().st_nlink!=1 or dst.samefile(ORIGINAL/name):raise RuntimeError('Not an independent file')
