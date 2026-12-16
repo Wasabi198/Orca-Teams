@@ -1,0 +1,230 @@
+import {TEAM_KEY, director, COMMON, LOOSE, sid, loadState, catalog, locate, assign, orderBefore, groups, rolesFromText, digest, provision, payload} from './core.mjs'
+
+export function mount(root, host, css, storage=localStorage){
+ const sh=root.shadowRoot||root.attachShadow({mode:'open'})
+ const el=(tag,cl='',text='')=>{const e=document.createElement(tag);e.className=cl;e.textContent=text;return e}
+ const style=el('style','',css),header=el('header'),body=el('main'),foot=el('footer'),notice=el('aside')
+ const modal=el('dialog'), title=el('h2'), content=el('section'),msg=el('output')
+ const find=el('input','find')
+ find.type='search';find.placeholder='搜索项目、群聊、成员';find.setAttribute('aria-label','搜索')
+ let data={projects:[],members:[]},t=loadState(storage.getItem(TEAM_KEY)),native=false,locked=false,active=null
+ function notify(text){
+   const x=modal.open?msg:notice;x.textContent=text
+   if(x===notice){clearTimeout(notify.timer);notify.timer=setTimeout(()=>{notice.textContent=''},5000)}
+ }
+ function call(fn){return async evt=>{try{await fn(evt)}catch(e){notify(e.message||'操作未完成')}}}
+ function btn(label,desc,on,cl=''){
+   const b=el('button',cl,label);b.type='button';b.title=desc;b.setAttribute('aria-label',desc)
+   b.onclick=call(on);return b
+ }
+ function save(next){
+   storage.setItem(TEAM_KEY,JSON.stringify(next));t=next;paint()
+ }
+ function close(){if(!locked)modal.close()}
+ function dialog(name){
+   if(locked)return false
+   title.textContent=name;msg.textContent='';content.replaceChildren()
+   if(!modal.open)modal.showModal()
+   return true
+ }
+ const add=(...kids)=>content.append(...kids)
+ const tip=text=>el('p','tip',text)
+ const action=(label,fn)=>btn(label,label,fn,'action')
+ function field(name,value='',tag='input'){
+   const l=el('label','',name),input=el(tag);input.value=value;l.append(input);add(l);return input
+ }
+ function select(name,items,current){
+   const s=field(name,'','select')
+   for(const [id,label] of items)s.add(new Option(label,id))
+   if(current!==undefined)s.value=current
+   return s
+ }
+ function aliasName(p){
+   dialog('项目显示名称')
+   const input=field('只改变本机侧栏，留空恢复原名',p.name)
+   add(action('保存',()=>{save({...t,aliases:{...t.aliases,[p.key]:input.value.trim()}});close()}))
+ }
+ const rows=()=>groups(data,t)
+ const member=key=>data.members.find(x=>x.key===key)
+ function move(x){
+   dialog(x.name+' · 管理归属')
+   add(tip('分类只调整显示。共享保留同一份聊天和记忆。只在选中项目工作，请用模板创建专属成员。'))
+   const options=rows().filter(p=>p.key!==LOOSE)
+   const selected=locate(x,t)
+   const checks=options.map(p=>{
+     const l=el('label','ck',p.name),cb=el('input');cb.type='checkbox';cb.checked=selected.includes(p.key);l.prepend(cb);add(l);return [p.key,cb]
+   })
+   add(action('应用分类',()=>{
+     const list=checks.filter(([,x])=>x.checked).map(([k])=>k)
+     let next=t
+     for(const k of list) next=assign(next,x,k,'share')
+     for(const k of selected)if(!list.includes(k))next=assign(next,x,k,'remove')
+     if(!list.length)next=assign(next,x,LOOSE)
+     save(next);close()
+   }))
+ }
+ function settings(p){
+   dialog(p.name+' · 项目管理')
+   const candidates=data.members.filter(x=>!(locate(x,t).includes(p.key))).map(x=>[x.key,x.name+' · '+x.host+' · '+x.id.slice(-5)])
+   if(candidates.length){
+     const sel=select('已有成员或群聊',candidates)
+     add(action('移入此项目',()=>{save(assign(t,member(sel.value),p.key));close()}),
+         btn('共享到这里','共享到这里',()=>{save(assign(t,member(sel.value),p.key,'share'));close()},'opt'))
+   }
+   const sec=select('项目秘书',[['','未指定'],...p.all.filter(x=>x.kind==='bot').map(x=>[x.key,x.name+' · '+x.id.slice(-5)])],t.secretaries[p.key]||'')
+   sec.onchange=call(()=>save({...t,secretaries:{...t.secretaries,[p.key]:sec.value}}))
+   add(btn('从模板建组','从模板建组',()=>templates(p),'opt'),btn('编辑显示名','编辑显示名',()=>aliasName(p),'opt'),tip('项目实际路径和权限由 Orca 管理。通过侧栏右上角切回原生视图，可管理群成员、技能和历史会话。'))
+ }
+ async function exclusive(f){
+   if(locked)return
+   locked=true;modal.classList.add('pending')
+   try{await f()}finally{locked=false;modal.classList.remove('pending')}
+ }
+ function templates(p,chosen=0){
+   dialog('创建团队 · '+p.name)
+   const s=select('模板',t.templates.map((a,i)=>[String(i),a.name]),String(chosen));s.onchange=()=>templates(p,+s.value)
+   const current=t.templates[chosen]
+   const prefix=field('成员名前缀',p.name+' · '),roles=field('岗位 | 任务说明',current.roles.map(x=>x.join(' | ')).join('\n'),'textarea')
+   const label=field('模板名称',current.name)
+   add(btn('保存模板','同名模板会更新',()=>{
+     const copy={name:label.value.trim(),roles:rolesFromText(roles.value)}
+     if(!copy.name)throw Error('请填写模板名')
+     save({...t,templates:[...t.templates.filter(x=>x.name!==copy.name),copy]});templates(p,t.templates.length-1);notify('已保存到当前客户端')
+   },'opt'))
+   const cb=el('input');cb.type='checkbox';cb.checked=true
+   const l=el('label','ck','同时建原生群聊');l.prepend(cb);add(l,tip('本机创建 Codex 成员并绑定当前项目。不会自动发消息或开启定时任务。'))
+   add(action('预览名单',()=>{
+     const a=rolesFromText(roles.value)
+     if(!prefix.value.trim())throw Error('成员名前缀不能为空')
+     const plan={project:p,prefix:prefix.value,roles:a,room:cb.checked}
+     dialog('确认建组')
+     add(tip(p.name+' · '+p.sources.map(s=>s.path).join(' / ')),el('pre','',a.map(([name])=>plan.prefix+name).join('\n')+(cb.checked?'\n群聊 · '+plan.prefix+'制作组':'')))
+     add(tip('同一模板中断后可重新运行。已确认创建的同名成员将跳过。'))
+     add(action('确认创建或续建',async()=>{
+       await exclusive(()=>provision(plan,{
+         ...host,receipt:k=>t.journal[k],stage:n=>{msg.textContent='核对并创建 '+n},
+         save:(key,id,kind,role)=>{
+           const m={key:sid(kind,'local',id)}
+           const next=assign(t,m,p.key)
+           if(role==='秘书') next.secretaries={...next.secretaries,[p.key]:m.key}
+           save({...next,journal:{...next.journal,[key]:id}})
+         }
+       }))
+       close();notify('建组完成')
+     }))
+   }))
+ }
+ function manager(){
+   dialog('总秘书')
+   const list=data.members.filter(x=>x.kind==='bot'&&x.host==='local')
+   const pick=select('指定已有本机成员',[['','未指定'],...list.map(x=>[x.key,x.name+' · '+x.id.slice(-5)])],t.chief||'')
+   pick.onchange=call(()=>{save({...t,chief:pick.value||null});manager()})
+   if(!t.chief)add(btn('创建独立总秘书','确认后创建',()=>{
+     dialog('创建独立总秘书')
+     const name=field('新成员名称',director[0]);add(tip(director[1]),action('确认创建',async()=>{
+       await exclusive(async()=>{
+         const req=payload(name.value,director[1])
+         if((await host.list()).some(x=>x.name.toLowerCase()===req.name.toLowerCase()))throw Error('已有同名成员，请从列表指定')
+         const x=await host.create(req);if(!x?.id)throw Error('创建结果未确认')
+         save({...t,chief:sid('bot','local',x.id)})
+       });close()
+     }))
+   },'opt'))
+   const reports=digest(rows())
+   add(el('pre','',reports||'尚未添加项目'),tip('汇总仅含当前侧栏状态。选择接收人并检查草稿，最后由你在聊天中发送。'))
+   const to=[['chief','总秘书'],...rows().filter(x=>x.id&&member(t.secretaries[x.key])).map(x=>[x.key,x.name+' · '+member(t.secretaries[x.key]).name])]
+   const dest=select('交接给',to)
+   const txt=field('需求或补充说明','','textarea')
+   add(action('预览交接',()=>{
+     const main=dest.value==='chief',p=rows().find(x=>x.key===dest.value)
+     const bot=member(main?t.chief:t.secretaries[dest.value])
+     if(!bot||bot.paused)throw Error('请先指定可用的秘书')
+     const prompt=(main?'请汇总下列项目并列出需要我决定的事。\n'+reports:'项目「'+p.name+'」。仅在该项目内协调。')+'\n'+txt.value.trim()
+     dialog('交接给 '+bot.name)
+     const draft=field('写入草稿前请确认内容',prompt,'textarea')
+     add(tip('会打开所选秘书的原生对话并填入草稿。请先保存该会话的旧草稿。'),action('打开对话并填入草稿',async()=>{await host.open(bot,draft.value);close()}))
+   }))
+ }
+ function drag(node,x,p){
+   node.draggable=true
+   node.ondragstart=e=>{e.stopPropagation();e.dataTransfer.setData('application/x-orca-team',JSON.stringify([x.key,p.key]));e.dataTransfer.effectAllowed='copyMove'}
+ }
+ function drop(node,p,target){
+   node.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-orca-team')){e.preventDefault();e.stopPropagation();node.classList.add('over')}}
+   node.ondragleave=()=>node.classList.remove('over')
+   node.ondrop=call(e=>{
+     node.classList.remove('over');const raw=e.dataTransfer.getData('application/x-orca-team')
+     if(!raw)return
+     e.preventDefault();e.stopPropagation()
+     const [id,from]=JSON.parse(raw)
+     if(!rows().some(x=>x.key===from))return
+     if(id===from){
+       if(p.id&&from!==p.key&&!target)save({...t,order:orderBefore(rows().filter(x=>x.id).map(x=>x.key),id,p.key).concat(t.order.filter(k=>!!member(k)))})
+       return
+     }
+     const x=member(id);if(!x||id===target?.key)return
+     let next=from===p.key?t:assign(t,x,p.key,e.ctrlKey?'share':'move')
+     if(target)next={...next,order:[...rows().filter(x=>x.id).map(x=>x.key),...orderBefore([...new Set(rows().flatMap(g=>g.all.map(o=>o.key)))],id,target.key)]}
+     save(next)
+   })
+ }
+ function paint(){
+   const r=groups(data,t,find.value),frag=document.createDocumentFragment()
+   const lead=btn('总秘书','跨项目汇总与交接',manager,'lead')
+   lead.prepend(el('span','diamond','✦'))
+   lead.append(el('small','',data.members.filter(x=>x.busy).length+' 忙 · '+data.members.filter(x=>x.unread).length+' 未读'))
+   frag.append(lead)
+   if(!r.length)frag.append(tip('没有匹配项'))
+   for(const p of r){
+     const box=el('article'),line=el('div','line'),head=btn('',p.name,()=>save({...t,collapsed:{...t.collapsed,[p.key]:!t.collapsed[p.key]}}),'folder')
+     head.setAttribute('aria-expanded',String(!p.folded))
+     head.append(el('span','caret',p.folded?'▸':'▾'),el('strong','',p.name),el('small','',p.busy?p.busy+' 忙':String(p.all.length)))
+     if(p.attention||p.unread)head.append(el('b','count',p.attention?'! '+p.attention:p.unread))
+     line.append(head)
+     if(p.id){
+       line.append(btn('···','管理 '+p.name,()=>settings(p),'more'))
+       drag(head,p,p)
+     }
+     drop(line,p);box.append(line)
+     if(!p.folded){
+       for(const x of p.items){
+         const row=el('div','line entry'+(x.key===active?' current':''))
+         const label=btn('',x.name,()=>host.open(x),'row')
+         const status=x.paused?'paused':x.alert?'attention':x.busy?'busy':'idle'
+         const tag=x.kind==='group'?'群':t.secretaries[p.key]===x.key?'秘':x.key===t.chief?'总':Array.from(x.name.replace(p.name,'').replace(/^[ ·-]+/,''))[0]||'人'
+         label.append(el('i',status,tag),el('span','name',x.name))
+         if(locate(x,t).length>1)label.append(el('small','','共享'))
+         if(x.unread)label.append(el('b','unread','●'))
+         if(status!=='idle')label.append(el('small',status,x.paused?'暂停':x.alert?'待办':'工作中'))
+         row.append(label,btn('···','管理 '+x.name,()=>move(x),'more'))
+         drag(row,x,p);drop(row,p,x)
+         row.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();move(x)}
+         box.append(row)
+       }
+       if(!p.items.length&&p.id)box.append(btn('＋ 加入成员或创建团队','创建团队 '+p.name,()=>settings(p),'empty'))
+       for(const w of p.work)box.append(btn('↳  '+w.name,'工作区 '+w.name,()=>host.activate(w),'workspace'))
+     }
+     frag.append(box)
+   }
+   const pos=body.scrollTop;body.replaceChildren(frag);body.scrollTop=pos
+ }
+ function switchMode(){
+   native=!native;root.toggleAttribute('data-native',native)
+   toggle.textContent=native?'项目视图':'原生';root.closest('[data-sidebar-bots-split]')?.toggleAttribute('data-teams',!native)
+ }
+ const toggle=btn('原生','切换侧栏视图',switchMode,'mode')
+ header.append(el('strong','','项目与团队'),toggle,btn('＋','添加 Orca 项目',()=>host.addProject(),'plus'))
+ const dismiss=btn('×','关闭',close,'exit')
+ modal.append(dismiss,title,content,msg)
+ modal.oncancel=e=>{if(locked)e.preventDefault()}
+ find.oninput=paint
+ foot.textContent='拖动归类 · Ctrl 拖动共享'
+ sh.replaceChildren(style,header,find,body,notice,foot,modal)
+ const split=root.closest('[data-sidebar-bots-split]')
+ const reload=e=>{if(e.key===TEAM_KEY){t=loadState(storage.getItem(TEAM_KEY));paint()}}
+ window.addEventListener('storage',reload)
+ return {render(s,entries,facts,current){
+   data=catalog(s,entries,facts);active=current;paint()
+   if(!native)split?.setAttribute('data-teams','')
+ },dispose(){split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
+}
