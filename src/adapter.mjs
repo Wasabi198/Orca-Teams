@@ -1,6 +1,7 @@
+import {makeAgeChannel} from './ages.mjs'
 import {mount} from './panel.mjs'
 import {sid} from './core.mjs'
-export function connect(React,store,host,css,{Avatar,GroupFaces,layoutFaces,resolveMembers}){
+export function connect(React,store,host,css,{Avatar,GroupFaces,layoutFaces,resolveMembers,AgeContext}){
  // Keep Orca's own avatar components in the light DOM so theme and outfit styles
  // apply. Each placement gets its own slot, including cross-project duplicates.
  class SafeFace extends React.Component {
@@ -20,7 +21,7 @@ export function connect(React,store,host,css,{Avatar,GroupFaces,layoutFaces,reso
    return React.createElement('span',{slot,'aria-hidden':true,style:{display:'block',width:24,height:24,pointerEvents:'none'}},content)
  }
  const layout='[data-sidebar-bots-split][data-teams]{flex:1 1 auto!important;max-height:none!important;height:auto!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}[data-sidebar-bots-split][data-teams]>:not(.ot-shell){display:none!important}:has(>[data-sidebar-bots-split][data-teams])>[data-sidebar-projects-list]{display:none!important}.ot-shell{min-height:0;display:flex;flex-direction:column;flex:1}.ot-shell[data-native]{flex:none}'
- function Teams({entries,facts,groupId,activeId}){
+ function Teams({entries,facts,groupId,activeId,ages}){
    const [faces,setFaces]=React.useState([])
    const ref=React.useRef(null),mountRef=React.useRef(null)
    const repos=store(s=>s.repos), projects=store(s=>s.projects), projectHostSetups=store(s=>s.projectHostSetups)
@@ -31,7 +32,7 @@ export function connect(React,store,host,css,{Avatar,GroupFaces,layoutFaces,reso
      if(!split||node.parentElement!==split)return
      const style=document.createElement('style')
      style.textContent=layout;document.head.append(style)
-     try{mountRef.current=mount(node,host,css,localStorage,setFaces)}catch(e){node.textContent='项目视图未加载 · 已保留原生侧栏';console.error(e)}
+     try{mountRef.current=mount(node,host,css,localStorage,setFaces,ages)}catch(e){node.textContent='项目视图未加载 · 已保留原生侧栏';console.error(e)}
      return ()=>{mountRef.current?.dispose();mountRef.current=null;style.remove()}
    },[])
    React.useLayoutEffect(()=>{
@@ -44,6 +45,10 @@ export function connect(React,store,host,css,{Avatar,GroupFaces,layoutFaces,reso
    return React.createElement('div',{ref,className:'ot-shell'},faces.map(record=>
      React.createElement(SafeFace,{key:record.key},React.createElement(Face,{record}))))
  }
- return (original,entries,facts,groupId,activeId)=>React.createElement(React.Fragment,null,
-    React.createElement(Teams,{entries,facts,groupId,activeId}),original)
+ function Linked({original,...props}){
+   const [ages]=React.useState(makeAgeChannel)
+   return React.createElement(AgeContext.Provider,{value:ages},
+     React.createElement(Teams,{...props,ages}),original)
+ }
+ return (original,entries,facts,groupId,activeId)=>React.createElement(Linked,{original,entries,facts,groupId,activeId})
 }

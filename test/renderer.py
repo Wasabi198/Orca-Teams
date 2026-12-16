@@ -18,7 +18,7 @@ try {
  if(!app.localTeamApi?.open)throw Error("No host bridge")
  const {React,store,render}=sb.orcaTeamsCheck
  const entry=(name,id,projectId)=>({kind:'bot',bot:{name,id,hostId:'local',projectId,folderWorkspaceId:id},home:{id}})
- const entries=['秘书','策划','场景','灯光','动画','验收'].map((name,i)=>entry(name,'b'+i,'p1'))
+ const entries=['小镇秘书','小镇策划','小镇场景','小镇灯光','小镇动画','小镇验收'].map((name,i)=>entry(name,'b'+i,'p1'))
  entries.forEach(({bot},i)=>bot.avatar='mascot:'+['J1','T1','A1','B1','I1','K2'][i])
  entries.unshift({kind:'group',group:{members:entries.map(({bot})=>({botId:bot.id})),name:'小镇制作组',id:'g1',hostId:'local',projectId:'p1'},home:{id:'g1'}})
  entries.push(entry('制片','b7','p2'),entry('录音','b8','p2'),entry('公共助理','b9'))
@@ -28,26 +28,48 @@ try {
  store.setState({projects,repos,worktreesByRepo:{src0:[{id:'w0',displayName:'小镇主工作区'}]},folderWorkspaces:[],projectHostSetups:[]})
  const node=document.querySelector('#teams')
  const view=root(node)
- const paint=items=>view.render(render(React.createElement('div',null,'Legacy bots'),items,facts,null,'folder:b2'))
+ const {oct:Tooltip}=await import("./client-CbSR-CuJ.js")
+ const {Ft:Provider}=await import("./space-window-state-BllDpnEI.js")
+ const {a:formatAge}=await import("./BotRowActivityLine-De-Ropc-.js")
+ const ageAt=mins=>formatAge({kind:'activity',at:Date.now()-mins*60000},Date.now(),'zh-CN')
+ const {u:NativeRow}=await import("./NATIVEROW")
+ const id=(kind,key)=>JSON.stringify([kind,'local',key])
+ localStorage.setItem('orca-teams.ui.1',JSON.stringify({v:1,order:[],templates:[],aliases:{},journal:{},collapsed:{},membership:{},
+   secretaries:{[id('project','p1')]:id('bot','b0')}}))
+ const h=React.createElement
+ const paint=(items,age=ageAt(900))=>{
+   const ages=[ageAt(1),age,ageAt(10),ageAt(120),null,ageAt(1440),ageAt(900)]
+   const nativeRows=items.map(({home,bot,group},i)=>h(NativeRow,{key:home.id,hostId:'local',workspaceId:'folder:'+home.id,
+     name:(bot||group).name,age:ages[i]||null,status:'idle',onOpen:()=>{},onRename:()=>{}}))
+   view.render(render(h(Tooltip,null,h(Provider,null,h('div',null,...nativeRows))),items,facts,null,'folder:b2'))
+ }
  paint(entries)
  await new Promise(r=>setTimeout(r,600))
  const sh=node.querySelector('.ot-shell')?.shadowRoot
  if(!sh||!sh.querySelector('article')||!sh.textContent.includes('小镇主工作区'))throw Error('Mount failed: '+node.innerText)
  if(getComputedStyle(document.querySelector('[data-sidebar-projects-list]')).display!=='none')throw Error('Duplicate projects')
  if(sh.querySelectorAll('article').length!==5)throw Error('Expected three projects and two special sections')
+ const time=name=>sh.querySelector('button[title="'+name+'"] .age').textContent
+ if(time('小镇秘书').replaceAll(' ','')!=='15小时'||time('小镇制作组')!==ageAt(1)||time('小镇动画')!==ageAt(1440)||time('小镇灯光')!=='')throw Error('Native age mismatch')
+ if(!sh.querySelector('.role'))throw Error('Missing secretary label')
  const images=name=>[...sh.querySelector('button[title="'+name+'"] slot').assignedElements()[0].querySelectorAll('img')]
  const portrait=name=>images(name)[0]
  const loaded=img=>img?.complete&&img.naturalWidth>0
- if(!loaded(portrait('秘书'))||!loaded(portrait('策划'))||portrait('秘书').src===portrait('策划').src)throw Error('Different mascots missing')
+ if(!loaded(portrait('小镇秘书'))||!loaded(portrait('小镇策划'))||portrait('小镇秘书').src===portrait('小镇策划').src)throw Error('Different mascots missing')
  if(images('小镇制作组').length<2||!images('小镇制作组').every(loaded))throw Error('Group images missing')
- const old=portrait('秘书').src
- paint(entries.map((e,i)=>i===1?{...e,bot:{...e.bot,avatar:'mascot:I1'}}:e))
+ const old=portrait('小镇秘书').src
+ paint(entries.map((e,i)=>i===1?{...e,bot:{...e.bot,avatar:'mascot:K2'}}:e),ageAt(2))
  await new Promise(r=>setTimeout(r,700))
- if(!loaded(portrait('秘书'))||portrait('秘书').src===old||images('小镇制作组').some(x=>x.src===old))throw Error('Profile did not update')
+ if(!loaded(portrait('小镇秘书'))||portrait('小镇秘书').src===old||images('小镇制作组').some(x=>x.src===old))throw Error('Profile did not update')
+ if(time('小镇秘书')!==ageAt(2))throw Error('Age did not update')
+ for(const width of [220,260,290]){
+   document.querySelector('#pane').style.width=width+'px'
+   for(const row of sh.querySelectorAll('.row')){
+     if(row.scrollWidth>row.clientWidth+1||row.querySelector('.name').clientWidth<28)throw Error('Age layout overlap at '+width)
+   }
+ }
  sh.querySelectorAll('article button.folder')[1].click()
  if(sh.querySelectorAll('article')[1].textContent.includes('制片'))throw Error('Fold failure')
- const {oct:Tooltip}=await import("./client-CbSR-CuJ.js")
- const {Ft:Provider}=await import("./space-window-state-BllDpnEI.js")
  const native=document.createElement('div')
  native.setAttribute('data-sidebar-bots-split','');document.body.append(native)
  const nr=root(native)
@@ -57,7 +79,7 @@ try {
  nr.unmount();native.remove()
  if(!document.title.startsWith('FAIL'))document.title='PASS renderer'
 } catch(e){fail(e)}
-</script>""".replace('SIDEBAR',build.SIDE).replace('MAIN',build.MAIN)
+</script>""".replace('SIDEBAR',build.SIDE).replace('MAIN',build.MAIN).replace('NATIVEROW',build.ROW)
 def check():
  build.ensure_local()
  mod=build.build()

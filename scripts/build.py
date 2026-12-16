@@ -1,5 +1,5 @@
 """Produce a separate, version-locked desktop from a locally installed Orca.
-Rebuild the local ASAR directory alongside the two extended renderer modules.
+Rebuild the local ASAR directory alongside the three extended renderer modules.
 """
 from pathlib import Path
 import json,os,shutil,hashlib,struct,subprocess,sys,re
@@ -9,12 +9,14 @@ SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
 import archive
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v015'
+APP = LOCAL / 'desktop-v016'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
 SIDE = 'SidebarBotsSection-DHg_jQ8c.js'
+ROW = 'BotRow-CasUdTWb.js'
 HASH = {
+ ROW:'0bf69128f8c9110ccc6a8cc53fa5c7f50659b206e7ecdb378578fc2c7d85e24f',
  MAIN:'2994d9f95ed88f9cae30aca7698e3ff9bbfd2618f3e7679f60990107a899aea7',
  SIDE:'4e002f8251fea2183d72fe2a06108a991b23b1cbb5cc4edb4a61a304362cb002',
  'client-CbSR-CuJ.js':'d6000e7a4d722ee96f1cf1b807fe07225aa6368a704de0ba577c0703153df29c'
@@ -35,7 +37,7 @@ def module(name):
  return re.sub(r'^(?:import .*?$|export )','',source(name+'.mjs'),flags=re.M)
 def build():
  checked_assets()
- a,b=[(ORIGINAL/RENDER/name).read_text(encoding='utf8') for name in [MAIN,SIDE]]
+ a,b,row=[(ORIGINAL/RENDER/name).read_text(encoding='utf8') for name in [MAIN,SIDE,ROW]]
  for signature in ['function x6(','function jLe(','function jIe(','function C3(','function A3(','function E4(']:
   if a.count(signature)!=1: raise RuntimeError(signature)
  a+='\nimport {i as teamOpenTree} from "./worktree-activation-SmE15t-T.js";\n'
@@ -48,19 +50,33 @@ def build():
  marker='Dt=t[170],Dt}function qc('
  if b.count(marker)!=1:raise RuntimeError('Unknown sidebar')
  b=b.replace(marker,'Dt=t[170],s&&!c?renderTeams(Dt,q,fe,j,m):Dt}function qc(')
+ # cn renders both native group and bot rows. Mirror its already formatted age
+ # inside the matching sidebar tree, without running a second activity query.
+ hook='function cn(e){'
+ if row.count(hook)!=1:raise RuntimeError('Unknown native row')
+ row=row.replace(hook,hook+'useTeamAge(e);')
+ row+="""
+export const TeamAgeContext=Dt.createContext(null);
+function useTeamAge({hostId,workspaceId,age,windowBadge}){
+ const channel=Dt.useContext(TeamAgeContext);
+ Dt.useLayoutEffect(()=>channel&&!windowBadge?channel.publish(hostId,workspaceId,age):undefined,
+     [channel,hostId,workspaceId,age,windowBadge]);
+}
+"""
+ b+='\nimport {TeamAgeContext} from "./'+ROW+'";\n'
  b+='\nimport {localTeamApi} from "./'+MAIN+'";\n'
- b+='const renderTeams=(()=>{\n'+'\n'.join(module(n) for n in ['core','panel','adapter'])
- b+='\nreturn connect(Q,k,localTeamApi,'+json.dumps(source('panel.css'))+',{Avatar:ln,GroupFaces:Zr,layoutFaces:Xr,resolveMembers:zt});})();\n'
- for body in (a,b):
+ b+='const renderTeams=(()=>{\n'+'\n'.join(module(n) for n in ['core','ages','panel','adapter'])
+ b+='\nreturn connect(Q,k,localTeamApi,'+json.dumps(source('panel.css'))+',{Avatar:ln,GroupFaces:Zr,layoutFaces:Xr,resolveMembers:zt,AgeContext:TeamAgeContext});})();\n'
+ for body in (a,b,row):
   subprocess.run(['node','--input-type=module','--check'],input=body.encode(),check=True,creationflags=subprocess.CREATE_NO_WINDOW)
- return {MAIN:a.encode(),SIDE:b.encode()}
+ return {MAIN:a.encode(),SIDE:b.encode(),ROW:row.encode()}
 def ensure_local():
  if LOCAL.is_symlink() or LOCAL.is_junction() or LOCAL.resolve().parent!=ROOT:raise RuntimeError('Not local')
  LOCAL.mkdir(exist_ok=True)
 def packaged(files):
  return {'out/renderer/assets/'+name:body for name,body in files.items()}
 def verify_install(folder=APP):
- modules={name:(folder/RENDER/name).read_bytes() for name in (MAIN,SIDE)}
+ modules={name:(folder/RENDER/name).read_bytes() for name in (MAIN,SIDE,ROW)}
  archive.verify((folder/'resources/app.asar').read_bytes(),packaged(modules))
  return modules
 def stage_static(src,dst):
@@ -68,7 +84,7 @@ def stage_static(src,dst):
  source=Path(src)
  relative=source.relative_to(ORIGINAL)
  prior=BASE/relative
- if (relative!=Path('resources/app.asar') and relative not in {RENDER/MAIN,RENDER/SIDE}
+ if (relative!=Path('resources/app.asar') and relative not in {RENDER/MAIN,RENDER/SIDE,RENDER/ROW}
      and prior.is_file() and prior.resolve()==prior and prior.stat().st_size==source.stat().st_size):
   def digest(p):
    with p.open('rb') as f:return hashlib.file_digest(f,'sha256').digest()
@@ -79,7 +95,7 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v015.owned'
+ marker=LOCAL/'desktop-v016.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
  rebuilt=archive.update(source,packaged(files))
  archive.verify(rebuilt,packaged(files))

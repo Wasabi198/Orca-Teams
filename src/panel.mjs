@@ -1,6 +1,6 @@
 import {TEAM_KEY, director, COMMON, LOOSE, sid, loadState, catalog, locate, assign, orderBefore, groups, rolesFromText, digest, provision, payload} from './core.mjs'
 
-export function mount(root, host, css, storage=localStorage,showFaces=null){
+export function mount(root, host, css, storage=localStorage,showFaces=null,ages=null){
  const sh=root.shadowRoot||root.attachShadow({mode:'open'})
  const el=(tag,cl='',text='')=>{const e=document.createElement(tag);e.className=cl;e.textContent=text;return e}
  const style=el('style','',css),header=el('header'),body=el('main'),foot=el('footer'),notice=el('aside')
@@ -192,7 +192,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null){
    })
  }
  function paint(){
-   const r=groups(data,t,find.value),frag=document.createDocumentFragment(),faces=[]
+   const r=groups(data,t,find.value),frag=document.createDocumentFragment(),faces=[],times=[]
    const botsByHost=new Map()
    if(showFaces)for(const x of data.members)if(x.kind==='bot'){
      if(!botsByHost.has(x.host))botsByHost.set(x.host,new Map())
@@ -228,9 +228,13 @@ export function mount(root, host, css, storage=localStorage,showFaces=null){
          if(showFaces)faces.push({slot:slot.name,key:JSON.stringify([p.key,x.key]),item:x,bots:botsByHost.get(x.host)})
          label.append(icon,el('span','name',x.name))
          if(role)label.append(el('small','role',role))
-         if(locate(x,t).length>1)label.append(el('small','','共享'))
+         if(locate(x,t).length>1)label.append(el('small','shared','共享'))
          if(x.unread)label.append(el('b','unread','●'))
          if(status!=='idle')label.append(el('small',status,x.paused?'暂停':x.alert?'待办':'工作中'))
+         if(ages){
+           const time=el('span','age')
+           label.append(time);times.push({member:x,node:time})
+         }
          row.append(label,btn('···','管理 '+x.name,()=>move(x),'more'))
          drag(row,x,p);drop(row,p,x)
          row.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();move(x)}
@@ -242,6 +246,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null){
      frag.append(box)
    }
    const pos=body.scrollTop;body.replaceChildren(frag);body.scrollTop=pos
+   ages?.bind(times)
    showFaces?.(faces)
  }
  function switchMode(){
@@ -262,5 +267,5 @@ export function mount(root, host, css, storage=localStorage,showFaces=null){
  return {render(s,entries,facts,current){
    data=catalog(s,entries,facts);active=current;paint()
    if(!native)split?.setAttribute('data-teams','')
- },dispose(){split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
+ },dispose(){ages?.bind([]);split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
 }
