@@ -1,5 +1,5 @@
 """Produce a separate, version-locked desktop from a locally installed Orca.
-Only the two unpacked renderer modules in the private build directory change.
+Rebuild the local ASAR directory alongside the two extended renderer modules.
 """
 from pathlib import Path
 import json,os,shutil,hashlib,struct,subprocess,sys,re
@@ -7,7 +7,9 @@ import json,os,shutil,hashlib,struct,subprocess,sys,re
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
-APP = LOCAL / 'desktop'
+import archive
+BASE = LOCAL / 'desktop'
+APP = LOCAL / 'desktop-v012'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
@@ -55,30 +57,57 @@ def build():
 def ensure_local():
  if LOCAL.is_symlink() or LOCAL.is_junction() or LOCAL.resolve().parent!=ROOT:raise RuntimeError('Not local')
  LOCAL.mkdir(exist_ok=True)
+def packaged(files):
+ return {'out/renderer/assets/'+name:body for name,body in files.items()}
+def verify_install(folder=APP):
+ modules={name:(folder/RENDER/name).read_bytes() for name in (MAIN,SIDE)}
+ archive.verify((folder/'resources/app.asar').read_bytes(),packaged(modules))
+ return modules
+def stage_static(src,dst):
+ # The older independent desktop and this one only share unmodified static files.
+ source=Path(src)
+ relative=source.relative_to(ORIGINAL)
+ prior=BASE/relative
+ if (relative!=Path('resources/app.asar') and relative not in {RENDER/MAIN,RENDER/SIDE}
+     and prior.is_file() and prior.resolve()==prior and prior.stat().st_size==source.stat().st_size):
+  def digest(p):
+   with p.open('rb') as f:return hashlib.file_digest(f,'sha256').digest()
+  if digest(prior)==digest(source):
+   os.link(prior,dst)
+   return dst
+ return shutil.copy2(src,dst)
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop.owned'
+ marker=LOCAL/'desktop-v012.owned'
+ source=(ORIGINAL/'resources/app.asar').read_bytes()
+ rebuilt=archive.update(source,packaged(files))
+ archive.verify(rebuilt,packaged(files))
  if not APP.exists():
-  if shutil.disk_usage(LOCAL).free<1190*2**20:raise RuntimeError('Need 1190 MiB free on the build volume')
+  needed=210 if (BASE/'Orca.exe').is_file() else 1190
+  if shutil.disk_usage(LOCAL).free<needed*2**20:raise RuntimeError(f'Need {needed} MiB free on the build volume')
   def ignore(folder,files):
    skip={'node-compile-cache','debug.log','Uninstall Orca.exe','app-update.yml'}
    for n in files:
     f=Path(folder)/n
     if f.is_symlink() or f.is_junction():raise RuntimeError('Unexpected link in installation')
    return set(files)&skip
-  shutil.copytree(ORIGINAL,APP,ignore=ignore)
+  shutil.copytree(ORIGINAL,APP,ignore=ignore,copy_function=stage_static)
   marker.write_text('Orca Teams 1.4.310',encoding='ascii')
  if not marker.is_file() or marker.read_text()!='Orca Teams 1.4.310':raise RuntimeError('Not our desktop')
  if APP.resolve()!=APP or (APP/RENDER).resolve()!=(APP/RENDER):raise RuntimeError('Unexpected link')
- if (APP/'resources/app.asar').read_bytes()!=(ORIGINAL/'resources/app.asar').read_bytes():raise RuntimeError('Version mismatch')
- for name,body in files.items():
-  dst=APP/RENDER/name
-  if dst.is_symlink() or dst.stat().st_nlink!=1 or dst.samefile(ORIGINAL/RENDER/name):raise RuntimeError('Not an independent file')
+ meta=APP/'resources/app.asar'
+ current=meta.read_bytes()
+ if current!=source and current!=archive.update(source,packaged(verify_install())):raise RuntimeError('Version mismatch')
+ for name,body in [*((RENDER/n,b) for n,b in files.items()),(Path('resources/app.asar'),rebuilt)]:
+  dst=APP/name
+  if dst.is_symlink() or dst.stat().st_nlink!=1 or dst.samefile(ORIGINAL/name):raise RuntimeError('Not an independent file')
+  if dst.read_bytes()==body:continue
   tmp=dst.with_suffix('.new')
   with tmp.open('xb') as file:file.write(body)
   tmp.replace(dst)
   if dst.read_bytes()!=body:raise RuntimeError('Write failed')
+ if verify_install()!=files:raise RuntimeError('Post-build verification failed')
  checked_assets()
  print('Orca Teams |',version(),'| local desktop ready')
 if __name__=='__main__':

@@ -49,6 +49,7 @@ try {
 def check():
  build.ensure_local()
  mod=build.build()
+ if build.verify_install()!=mod:raise RuntimeError('desktop archive does not match current source')
  assets=build.APP/build.RENDER
  for nm,raw in mod.items():
   if (assets/nm).read_bytes()!=raw:raise RuntimeError('stale desktop')

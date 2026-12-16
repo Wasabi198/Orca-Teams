@@ -36,5 +36,6 @@ pause
 exit /b 1
 :done
 set "rc=%errorlevel%"
+if "%rc%"=="34" echo 旧定制版仍在运行。请先保存工作，并从托盘完全退出旧定制版，再双击本入口。
 if not "%rc%"=="0" pause
 exit /b %rc%

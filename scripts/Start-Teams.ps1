@@ -1,9 +1,13 @@
 param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot)
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
-$desktop=Join-Path $Base '.local\desktop'
+$desktop=Join-Path $Base '.local\desktop-v012'
 $exe=Join-Path $desktop 'Orca.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Run python -B scripts/build.py first'}
+$previous=Join-Path $Base '.local\desktop\Orca.exe'
+if (-not $Check -and (Get-Process -Name Orca -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $previous })) {
+   exit 34
+}
 if ($UseExisting) {
    if (Get-Process -Name Orca -ErrorAction SilentlyContinue) {
       if ($Check) {Write-Output 'Existing profile protected: Orca is running.'}
