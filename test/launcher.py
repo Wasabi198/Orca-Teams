@@ -1,38 +1,82 @@
-"""Check Explorer-style CMD invocation without a pwsh executable on PATH."""
+"""Exercise the Windows launchers without opening a real client or reading chats."""
 from pathlib import Path
-import os,shutil,subprocess as sp,tempfile
-root=Path(__file__).resolve().parents[1]
-local=root/'.local'
-system=Path(os.environ['SystemRoot'])/'System32'
-def run(path,*args):
- env=dict(os.environ,PATH=str(system))
- assert not (system/'pwsh.exe').exists()
- env['TEST_EXPECTED']=str(local/'测试 & data')
- # The full command is quoted for cmd /s, including the script path.
- line='"'+str(system/'cmd.exe')+'" /d /s /c ""'+str(path)+'"'+''.join(' "' + str(a)+'"' for a in args)+'"'
- result=sp.run(line,env=env,cwd=local,capture_output=True,stdin=sp.DEVNULL,creationflags=sp.CREATE_NO_WINDOW,timeout=20)
- return result.returncode,(result.stdout+result.stderr).decode('utf8','replace').strip()
-if __name__=='__main__':
- local.mkdir(exist_ok=True)
- code,out=run(root/'Start-Teams.cmd','--check')
- assert code==0 and 'OK | executable found' in out,(code,out)
- print('Isolated preflight passed')
- # Exercise normal entry and profile arguments against a stub, never start a GUI.
- with tempfile.TemporaryDirectory(prefix='启动 测试 & ',dir=local) as td:
-  sandbox=Path(td)
-  (sandbox/'scripts').mkdir()
-  stub=sandbox/'scripts/Start-Teams.ps1'
-  stub.write_text("""param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot)
-if ($PSVersionTable.PSEdition -ne 'Desktop') {exit 5}
-if ($UseExisting) {
- if (-not $Check -or $ProfileRoot -ne $env:TEST_EXPECTED) {exit 4}
- 'profile path ok'
-} else {'normal path ok'}
-""",encoding='ascii')
-  cmd=sandbox/'Start-Teams.cmd'
-  shutil.copyfile(root/cmd.name,cmd)
-  code,out=run(cmd)
-  assert code==0 and 'normal path ok' in out,(code,out)
-  code,out=run(cmd,'--existing',local/'测试 & data','--check')
-  assert code==0 and 'profile path ok' in out,(code,out)
-  print('Normal launch dispatch and Unicode profile argument passed')
+import os, shutil, subprocess as sp, tempfile
+
+root = Path(__file__).resolve().parents[1]
+local = root / '.local'
+system = Path(os.environ['SystemRoot']) / 'System32'
+
+
+def run(path, *args, overrides=None):
+    env = dict(os.environ, PATH=str(system))
+    env.update(overrides or {})
+    assert not (system / 'pwsh.exe').exists()
+    line = '"'+str(system/'cmd.exe')+'" /d /s /c ""'+str(path)+'"'+''.join(' "'+str(a)+'"' for a in args)+'"'
+    result = sp.run(line, env=env, cwd=local, capture_output=True, stdin=sp.DEVNULL,
+                    creationflags=sp.CREATE_NO_WINDOW, timeout=20)
+    return result.returncode, (result.stdout+result.stderr).decode('utf8', 'replace').strip()
+
+
+def sandbox_checks(base):
+    # Both desktop paths contain empty placeholders. Intercept the launch in the copy.
+    scripts = base / 'scripts'
+    scripts.mkdir()
+    custom = base / '.local/desktop-v012/Orca.exe'
+    official = base / 'stock/Programs/orca/Orca.exe'
+    for exe in (custom, official):
+        exe.parent.mkdir(parents=True)
+        exe.touch()
+    for cmd in root.glob('Start-*.cmd'):
+        shutil.copyfile(cmd, base/cmd.name)
+    shutil.copyfile(root/'scripts/Desktop-Guard.ps1', scripts/'Desktop-Guard.ps1')
+    source = (root/'scripts/Start-Teams.ps1').read_text(encoding='ascii')
+    assert source.count('& $exe $argument') == 1
+    spy = r"""
+    function Test-Dispatch([string]$Arg) {
+        if ($PSVersionTable.PSEdition -ne 'Desktop' -or $exe -ne $env:EXPECT_EXE) {exit 5}
+        $d=$env:EXPECT_DATA
+        $r=Split-Path -Parent $d
+        if ($Arg -ne "--user-data-dir=$d" -or $args.Count -ne 0) {exit 6}
+        if ($env:ORCA_USER_DATA_DIR -ne $d -or $env:ORCA_USER_DATA_PATH -ne $d -or $env:ORCA_STATE_DIR -ne $d) {exit 7}
+        if ($env:ORCA_HOME -ne "$r\home\.orca" -or $env:TEMP -ne "$r\temp" -or $env:TMP -ne $env:TEMP) {exit 8}
+        if ($env:APPDATA -ne "$r\Roaming" -or $env:LOCALAPPDATA -ne "$r\Local") {exit 9}
+        if ($env:ORCA_ENVIRONMENT -or $env:ORCA_PAIRING_CODE) {exit 10}
+        Write-Output 'dispatch ok'
+    }
+    Test-Dispatch $argument
+    """
+    source = source.replace('& $exe $argument', spy).replace(
+        "$ErrorActionPreference='Stop'", "$ErrorActionPreference='Stop'\nfunction Get-CimInstance {return @()}")
+    (scripts/'Start-Teams.ps1').write_text(source, encoding='ascii')
+    teams, stock, trial = [base/f'Start-{m}.cmd' for m in ('Teams','Official','Test')]
+    env = dict(LOCALAPPDATA=str(base/'stock'), ORCA_USER_DATA_PATH='ignored',
+               ORCA_PAIRING_CODE='synthetic', ORCA_ENVIRONMENT='synthetic')
+    pointer = base/'.local/shared-profile.txt'
+    shared = base/'资料 & data'
+    isolated = base/'.local/profile/data'
+    for cmd in (teams, stock):
+        assert run(cmd, '--check', overrides=env)[0] == 35
+    pointer.write_text(str(shared), encoding='utf8')
+    assert run(teams,'--check',overrides=env)[0] == 35 and not shared.exists()
+    for sub in ('profile/bots','home/.orca','Roaming','Local','temp'):
+        (shared/sub).mkdir(parents=True)
+    before = set(shared.rglob('*'))
+    ids = []
+    for cmd in (teams,stock,trial):
+        code,out = run(cmd,'--check',overrides=env)
+        assert code == 0 and 'OK | executable found' in out, (code,out)
+        ids.append(out.split('data=')[1].split()[0])
+    assert ids[0] == ids[1] != ids[2] and not isolated.exists()
+    code,out = run(teams,'--existing',shared,'--check',overrides=env)
+    assert code == 0 and 'data='+ids[0] in out, (code,out)
+    for cmd,exe,data in ((teams,custom,shared/'profile'),(stock,official,shared/'profile'),(trial,custom,isolated)):
+        code,out = run(cmd,overrides=dict(env, EXPECT_EXE=str(exe), EXPECT_DATA=str(data)))
+        assert code == 0 and 'dispatch ok' in out, (code,out)
+    assert isolated.is_dir() and before == set(shared.rglob('*'))
+    print('PASS shared custom + official, isolated test, explicit profile, missing data, Unicode dispatch')
+
+
+if __name__ == '__main__':
+    local.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='启动 测试 & ',dir=local) as td:
+        sandbox_checks(Path(td))

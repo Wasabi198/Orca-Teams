@@ -1,54 +1,82 @@
-param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot)
+param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official,[switch]$Isolated)
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
+if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
 $desktop=Join-Path $Base '.local\desktop-v012'
+$mode='custom'
+if ($Official) {
+    $desktop=Join-Path $env:LOCALAPPDATA 'Programs\orca'
+    $mode='official'
+}
 $exe=Join-Path $desktop 'Orca.exe'
-if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Run python -B scripts/build.py first'}
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {throw "Missing $mode executable"}
+if ($Isolated) {
+    $mode='test'
+    $Root=Join-Path $Base '.local\profile'
+    $data=Join-Path $Root 'data'
+} else {
+    if (-not $ProfileRoot) {
+        $pointer=Join-Path $Base '.local\shared-profile.txt'
+        if (-not [IO.File]::Exists($pointer)) {exit 35}
+        $ProfileRoot=[IO.File]::ReadAllText($pointer,[Text.Encoding]::UTF8).Trim()
+        if ($ProfileRoot -notmatch '^[A-Za-z]:[\\/]' -or $ProfileRoot -match '[\r\n]') {exit 35}
+    }
+    if (-not (Test-Path -LiteralPath $ProfileRoot -PathType Container)) {exit 35}
+    $Root=(Resolve-Path -LiteralPath $ProfileRoot).ProviderPath
+    $data=Join-Path $Root 'profile'
+    if (-not $UseExisting -and -not (Test-Path -LiteralPath (Join-Path $data 'bots') -PathType Container)) {exit 35}
+}
+$profileEnv=@{
+    ORCA_USER_DATA_PATH=$data
+    ORCA_USER_DATA_DIR=$data
+    ORCA_STATE_DIR=$data
+    ORCA_HOME=(Join-Path $Root 'home\.orca')
+    APPDATA=(Join-Path $Root 'Roaming')
+    LOCALAPPDATA=(Join-Path $Root 'Local')
+    TEMP=(Join-Path $Root 'temp')
+    TMP=(Join-Path $Root 'temp')
+}
+if (-not $Isolated) {
+    foreach ($path in $profileEnv.Values) {
+        if (-not (Test-Path -LiteralPath $path -PathType Container)) {exit 35}
+    }
+}
 $previous=Join-Path $Base '.local\desktop\Orca.exe'
 . (Join-Path $PSScriptRoot 'Desktop-Guard.ps1')
-$clients = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='Orca.exe'" -Property ExecutablePath,CommandLine -ErrorAction Stop)
-$block = Get-OrcaTeamsLaunchBlock -Processes $clients -Previous $previous -Existing:$UseExisting
-Remove-Variable clients
-if ($block -ne 0) {
-   if ($Check) {Write-Output "Orca desktop still running (guard $block)."}
-   exit $block
+if ($Check) {
+    $hash=[Security.Cryptography.SHA256]::Create()
+    try {
+        $bytes=[Text.Encoding]::UTF8.GetBytes($data.ToUpperInvariant())
+        $id=[BitConverter]::ToString($hash.ComputeHash($bytes),0,6).Replace('-','')
+        Write-Output "mode=$mode data=$id"
+    } finally {$hash.Dispose()}
 }
-if ($UseExisting) {
-   if ($ProfileRoot) {
-      $Root=(Resolve-Path -LiteralPath $ProfileRoot -ErrorAction Stop).Path
-      foreach($sub in @('profile','home\.orca','Roaming','Local','temp')){
-          if(-not (Test-Path -LiteralPath (Join-Path $Root $sub) -PathType Container)){throw "Missing profile component $sub"}
-      }
-      $env:ORCA_USER_DATA_PATH=Join-Path $Root 'profile'
-      $env:ORCA_USER_DATA_DIR=$env:ORCA_USER_DATA_PATH
-      $env:ORCA_STATE_DIR=$env:ORCA_USER_DATA_PATH
-      $env:ORCA_HOME=Join-Path $Root 'home\.orca'
-      $env:APPDATA=Join-Path $Root 'Roaming'
-      $env:LOCALAPPDATA=Join-Path $Root 'Local'
-      $env:TEMP=Join-Path $Root 'temp'
-      $env:TMP=$env:TEMP
-   }
-   if (-not $env:ORCA_USER_DATA_PATH -or -not $env:ORCA_HOME) {throw 'Load your Orca environment first. Refusing to guess a profile.'}
-   if (-not (Test-Path -LiteralPath $env:ORCA_USER_DATA_PATH -PathType Container)) {throw 'Missing existing profile'}
-} else {
-   $data=Join-Path $Base '.local\profile'
-   $env:ORCA_USER_DATA_PATH=Join-Path $data 'data'
-   $env:ORCA_USER_DATA_DIR=$env:ORCA_USER_DATA_PATH
-   $env:ORCA_STATE_DIR=$env:ORCA_USER_DATA_PATH
-   $env:ORCA_HOME=Join-Path $data 'home\.orca'
-   $env:APPDATA=Join-Path $data 'roaming'
-   $env:LOCALAPPDATA=Join-Path $data 'local'
-   $env:TEMP=Join-Path $data 'temp'
-   $env:TMP=$env:TEMP
-   if (-not $Check) {
-     foreach($path in @($env:ORCA_USER_DATA_PATH,$env:ORCA_HOME,$env:APPDATA,$env:LOCALAPPDATA,$env:TEMP)){
-       [System.IO.Directory]::CreateDirectory($path)|Out-Null
-     }
-   }
+# Serialize the process check and handoff even for two near-simultaneous clicks.
+$gate=[Threading.Mutex]::new($false,'Local\OrcaTeamsDesktopHandoff')
+$held=$false
+try {
+    try {$held=$gate.WaitOne(3000)} catch [Threading.AbandonedMutexException] {$held=$true}
+    if (-not $held) {exit 33}
+    $clients=@(Get-CimInstance -ClassName Win32_Process -Filter "Name='Orca.exe'" -Property ExecutablePath,CommandLine -ErrorAction Stop)
+    $block=Get-OrcaTeamsLaunchBlock -Processes $clients -Previous $previous -Existing:(-not $Isolated)
+    Remove-Variable clients
+    if ($block -ne 0) {
+        if ($Check) {Write-Output "Orca desktop still running (guard $block)."}
+        exit $block
+    }
+    if ($Check) {Write-Output 'OK | executable found | no window launched';return}
+    if ($Isolated) {
+        foreach ($path in $profileEnv.Values) {[IO.Directory]::CreateDirectory($path)|Out-Null}
+    }
+    foreach ($name in $profileEnv.Keys) {[Environment]::SetEnvironmentVariable($name,$profileEnv[$name],'Process')}
+    $env:ORCA_ENVIRONMENT=$null
+    $env:ORCA_PAIRING_CODE=$null
+    $env:PATH=(Join-Path $desktop 'resources\bin')+';'+$env:PATH
+    $argument="--user-data-dir=$data"
+    # User-initiated desktop launch only. Check mode always returns above.
+    Set-Location -LiteralPath $desktop
+    & $exe $argument
+} finally {
+    if ($held) {$gate.ReleaseMutex()}
+    $gate.Dispose()
 }
-if($Check){Write-Output 'OK | executable found | no window launched';return}
-$env:PATH=(Join-Path $desktop 'resources\bin')+';'+$env:PATH
-$argument='--user-data-dir="'+$env:ORCA_USER_DATA_PATH+'"'
-# Invoked interactively by the user. Do not call this path from background checks.
-Set-Location -LiteralPath $desktop
-& $exe $argument

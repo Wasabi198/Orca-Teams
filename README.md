@@ -1,12 +1,22 @@
 # Orca Teams
 
-0.1.3 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
+0.1.4 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
 
-## 试用
+## 日常入口
 
-从 0.1.1 更新时，如果旧定制版仍在使用，请保存工作并退出，再通过原来的启动脚本打开新版。仅剩崩溃报告组件或独立后台服务时，可直接启动，无需手动结束进程。原窗口内点重试仍加载旧副本。资料路径保持不变。
+| 入口 | 资料 | 侧栏 |
+| --- | --- | --- |
+| [Start-Teams.cmd](Start-Teams.cmd) | 已绑定团队 | 定制项目分类 |
+| [Start-Official.cmd](Start-Official.cmd) | 同一套团队 | 官方原生 |
+| [Start-Test.cmd](Start-Test.cmd) | 独立的 .local/profile | 定制项目分类 |
 
-已经在本机生成桌面副本时，双击 [Start-Teams.cmd](Start-Teams.cmd)。启动器直接使用 Windows 自带的 Windows PowerShell 5.1，无需单独安装 PowerShell 7 或配置 PATH。默认在 .local/profile 中保留一套独立的 Orca 状态，首次打开可能需要登录并添加项目。Git 和系统账号登录环境可能沿用电脑设置。请保留 .local 下的目录结构，直接运行内部 EXE 会跳过启动脚本的资料目录设置。
+切换前请先保存工作，并从托盘退出正在使用的 Orca。两个日常入口直接读取同一套本地资料，切换时不用复制。官方版不展示定制侧栏的分类。直接双击安装的官方程序或系统原有快捷方式仍使用其默认配置。其他目录中已有的项目和聊天保持独立，不会自动合并。测试入口仅隔离 Orca 资料，Git 和系统账号环境可能沿用电脑设置。
+
+新安装请用 UTF-8 将现有团队根目录的 Windows 绝对路径单独写入 `.local/shared-profile.txt`，不要加引号。该目录应已包含 `profile/bots`、`home/.orca`、`Roaming`、`Local` 和 `temp`。本机绑定保存在 Git 之外。找不到对应目录时日常启动停止，避免误开新的空资料。仅需试用时可直接运行 Start-Test.cmd。启动器使用 Windows 自带的 PowerShell 5.1。
+
+在各入口之后加 `--check` 可核对资料路径摘要和启动条件，不打开窗口。两个日常入口的 data 值应相同，测试入口应不同。摘要只用于核对路径。退出码 33 表示桌面占用或其他启动正在进行，34 表示旧定制版未退出，35 表示资料绑定缺失或目录不完整。
+
+## 定制侧栏
 
 1. 打开 Bots 功能。用「项目与团队」旁的加号添加 Orca 项目。右上方「原生」可切回原有侧栏，需要时再切回「项目视图」。
 2. 项目右侧点「···」，选择「批量归类已有团队」。先输入团队名前缀，再勾选筛选结果。选择批量移入，或保留原归属并共享。群聊作为独立的一项，可与成员一起勾选。
@@ -23,7 +33,8 @@
 ```powershell
 python -B scripts/build.py --check
 python -B scripts/build.py
-.\Start-Teams.cmd --check
+.\Start-Test.cmd --check
+python -B test/launcher.py
 node --test test/*.test.mjs
 python -B test/screen.py
 python -B test/renderer.py
@@ -32,7 +43,7 @@ python -B test/desktop.py
 
 [组装脚本](scripts/build.py)读取本机安装和三个渲染模块的 SHA-256 指纹，将运行文件部署到本地 .local/desktop-v012，在副本内扩展渲染层并同步生成 ASAR 文件清单和分块哈希。存在旧副本时，校验一致的静态文件在两版之间用 NTFS 硬链接共享，不能就地编辑这些文件。独立保存三个有改动的包文件，旧版仍可保留。不会覆盖原版，不包含自动升级配置。此版本依赖指定构建的内部接口。上游改变后应重新确认入口、项目绑定、文件接口和权限并复测。不要在桌面副本运行中重新组装。
 
-如需使用已有团队，请先保存工作、备份资料并完全退出两版 Orca。可以在明确指定资料根路径后运行 `.\Start-Teams.cmd --existing "<资料根目录>"`。此选项要求已有 profile、home/.orca、Roaming、Local 和 temp，使用原有资料，应用可能写入正常使用状态。独立试用不需要这个选项。
+如需临时指定其他团队，请先保存工作、备份资料并完全退出两版 Orca。可以在明确指定资料根路径后运行 `.\Start-Teams.cmd --existing "<资料根目录>"`。此选项要求已有 profile、home/.orca、Roaming、Local 和 temp，使用原有资料，应用可能写入正常使用状态。独立试用不需要这个选项。
 
 ## Git 同步
 
