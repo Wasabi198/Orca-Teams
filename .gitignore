@@ -11,6 +11,7 @@
 !/test/
 !/test/*.mjs
 !/test/*.py
+!/test/desktop-guard.ps1
 !/scripts/
 !/scripts/*.py
 !/scripts/*.ps1
