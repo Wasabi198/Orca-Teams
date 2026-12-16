@@ -5,14 +5,15 @@ $desktop=Join-Path $Base '.local\desktop-v012'
 $exe=Join-Path $desktop 'Orca.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Run python -B scripts/build.py first'}
 $previous=Join-Path $Base '.local\desktop\Orca.exe'
-if (-not $Check -and (Get-Process -Name Orca -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $previous })) {
-   exit 34
+. (Join-Path $PSScriptRoot 'Desktop-Guard.ps1')
+$clients = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='Orca.exe'" -Property ExecutablePath,CommandLine -ErrorAction Stop)
+$block = Get-OrcaTeamsLaunchBlock -Processes $clients -Previous $previous -Existing:$UseExisting
+Remove-Variable clients
+if ($block -ne 0) {
+   if ($Check) {Write-Output "Orca desktop still running (guard $block)."}
+   exit $block
 }
 if ($UseExisting) {
-   if (Get-Process -Name Orca -ErrorAction SilentlyContinue) {
-      if ($Check) {Write-Output 'Existing profile protected: Orca is running.'}
-      exit 33
-   }
    if ($ProfileRoot) {
       $Root=(Resolve-Path -LiteralPath $ProfileRoot -ErrorAction Stop).Path
       foreach($sub in @('profile','home\.orca','Roaming','Local','temp')){
