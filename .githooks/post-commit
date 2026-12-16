@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+test "$(git symbolic-ref -q HEAD || true)" = refs/heads/main || exit 0
+test "$(git remote get-url --push origin)" = "https://github.com/Wasabi198/Orca-Teams.git" || exit 1
+export GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never
+git push --porcelain origin HEAD:refs/heads/main || {
+  echo 'Orca Teams: local commit kept. Sync failed, retry git push origin main.' >&2
+  exit 1
+}
