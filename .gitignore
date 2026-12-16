@@ -15,6 +15,7 @@
 !/scripts/
 !/scripts/*.py
 !/scripts/*.ps1
+!/scripts/*.cs
 !/Start-Teams.cmd
 !/Start-Official.cmd
 !/Start-Test.cmd

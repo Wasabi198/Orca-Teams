@@ -4,24 +4,31 @@ set "ps=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "entry=%~dp0scripts\Start-Teams.ps1"
 chcp 65001 >nul
 if not exist "%ps%" goto missing
+set "quiet=%~dp0Start-Teams.exe"
 set "mode="
 if /i "%~1"=="--existing" goto existing
 if /i "%~1"=="--official" goto official
 if /i "%~1"=="--test" goto isolated
 goto start
 :official
+set "quiet=%~dp0Start-Official.exe"
 set "mode=-Official"
 shift
 goto start
 :isolated
+set "quiet=%~dp0Start-Test.exe"
 set "mode=-Isolated"
 shift
 :start
 if not "%~2"=="" exit /b 2
 if /i "%~1"=="--check" goto check
 if not "%~1"=="" exit /b 2
+if exist "%quiet%" goto quiet
 "%ps%" -NoLogo -NoProfile -NonInteractive -File "%entry%" %mode%
 goto done
+:quiet
+start "" "%quiet%"
+exit /b %errorlevel%
 :check
 "%ps%" -NoLogo -NoProfile -NonInteractive -File "%entry%" %mode% -Check
 exit /b %errorlevel%

@@ -1,4 +1,4 @@
-param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official,[switch]$Isolated)
+param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official,[switch]$Isolated,[switch]$Prepare)
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
 if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
@@ -78,6 +78,18 @@ try {
     foreach ($name in $profileEnv.Keys) {[Environment]::SetEnvironmentVariable($name,$profileEnv[$name],'Process')}
     $env:ORCA_ENVIRONMENT=$null
     $env:ORCA_PAIRING_CODE=$null
+    if ($Prepare) {
+        # One-shot private pipe to the GUI launcher. Retain the mutex until
+        # the new desktop exists. Neither the payload nor PATH is logged.
+        if (-not [Console]::IsInputRedirected -or -not [Console]::IsOutputRedirected) {exit 2}
+        $profileEnv.EXE=$exe
+        $profileEnv.PATH=$env:PATH
+        $packet=[Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $profileEnv -Compress))
+        [Console]::Out.WriteLine('READY '+[Convert]::ToBase64String($packet))
+        [Console]::Out.Flush()
+        [void][Console]::In.ReadLine()
+        return
+    }
     $argument="--user-data-dir=$data"
     # User-initiated desktop launch only. Check mode always returns above.
     Set-Location -LiteralPath $desktop

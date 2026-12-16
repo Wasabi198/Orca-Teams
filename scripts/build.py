@@ -128,4 +128,8 @@ def assemble():
  print('Orca Teams |',version(),'| local desktop ready')
 if __name__=='__main__':
  if '--check' in sys.argv:print('Syntax and local build inputs OK',list(build().keys()))
- else:assemble()
+ else:
+  assemble()
+  import build_quiet
+  if build_quiet.CSC.is_file():build_quiet.build()
+  else:print('No .NET Framework compiler. CMD launchers remain available.')

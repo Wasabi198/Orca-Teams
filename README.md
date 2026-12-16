@@ -1,22 +1,32 @@
 # Orca Teams
 
-0.1.6 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
+0.1.7 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
 
 ## 日常入口
 
+在资源管理器中双击 `Start-Teams.exe`。启动器直接打开定制桌面，后台完成环境检查并收集诊断分类。启动失败会显示简短的中文提示。请勿把入口单独移出目录，可为它创建快捷方式。
+
 | 入口 | 资料 | 侧栏 |
 | --- | --- | --- |
-| [Start-Teams.cmd](Start-Teams.cmd) | 已绑定团队 | 定制项目分类 |
-| [Start-Official.cmd](Start-Official.cmd) | 同一套团队 | 官方原生 |
-| [Start-Test.cmd](Start-Test.cmd) | 独立的 .local/profile | 定制项目分类 |
+| `Start-Teams.exe` | 已绑定团队 | 定制项目分类 |
+| `Start-Official.exe` | 同一套团队 | 官方原生 |
+| `Start-Test.exe` | 独立的 .local/profile | 定制项目分类 |
 
 切换前请先保存工作，并从托盘退出正在使用的 Orca。两个日常入口直接读取同一套本地资料，切换时不用复制。官方版不展示定制侧栏的分类。直接双击安装的官方程序或系统原有快捷方式仍使用其默认配置。其他目录中已有的项目和聊天保持独立，不会自动合并。测试入口仅隔离 Orca 资料，Git 和系统账号环境可能沿用电脑设置。
 
-新安装请用 UTF-8 将现有团队根目录的 Windows 绝对路径单独写入 `.local/shared-profile.txt`，不要加引号。该目录应已包含 `profile/bots`、`home/.orca`、`Roaming`、`Local` 和 `temp`。本机绑定保存在 Git 之外。找不到对应目录时日常启动停止，避免误开新的空资料。仅需试用时可直接运行 Start-Test.cmd。启动器使用 Windows 自带的 PowerShell 5.1。
+新安装请用 UTF-8 将现有团队根目录的 Windows 绝对路径单独写入 `.local/shared-profile.txt`，不要加引号。该目录应已包含 `profile/bots`、`home/.orca`、`Roaming`、`Local` 和 `temp`。本机绑定保存在 Git 之外。找不到对应目录时日常启动停止，避免误开新的空资料。仅需试用时可直接运行 Start-Test.exe。启动器使用 Windows 自带的 PowerShell 5.1。
 
-在各入口之后加 `--check` 可核对资料路径摘要和启动条件，不打开窗口。两个日常入口的 data 值应相同，测试入口应不同。摘要只用于核对路径。退出码 33 表示桌面占用或其他启动正在进行，34 表示旧定制版未退出，35 表示资料绑定缺失或目录不完整。
+保留 [Start-Teams.cmd](Start-Teams.cmd)、[Start-Official.cmd](Start-Official.cmd) 和 [Start-Test.cmd](Start-Test.cmd) 作为诊断入口。双击批处理仍可能短暂出现命令窗口，正常启动会优先转交同名 EXE。以下检查请用 CMD 入口。图形入口的 `--check` 仅返回退出码。
+
+在各批处理入口之后加 `--check` 可核对资料路径摘要和启动条件，不打开窗口。两个日常入口的 data 值应相同，测试入口应不同。摘要只用于核对路径。退出码 33 表示桌面占用或其他启动正在进行，34 表示旧定制版未退出，35 表示资料绑定缺失或目录不完整。
 
 启动器会先查找 PATH 中可用的 codex.exe，找不到时从当前用户已安装的 Codex 桌面包解析 CLI 路径，随进程传给 Orca。无需另装一份 CLI，不改系统 PATH。检查模式显示命令是否可发现，实际登录和会话状态需进入 Orca 验证。
+
+### 无控制台启动与日志
+
+[图形启动器](scripts/QuietLauncher.cs) 以 Windows GUI 子系统运行。它启动隐藏的 PowerShell 执行原有资料校验和进程保护，在客户端运行期间保留一个接收输出的后台进程。只有 Orca 主程序会正常显示。Orca 内部用户主动启动的终端、插件或其他程序自行创建的窗口不受此设置影响。
+
+`.local/logs/` 下的 custom.log、official.log 和 test.log 只保留 UTC 时间、启动与退出码，以及网络解析、通知失败等固定诊断类别。同一类别每分钟最多一次，约 256 KiB 时滚动保留一份旧日志。不会把原始输出、聊天内容、账号资料或启动参数写入这些文件。日志目录未纳入 Git。
 
 ## 定制侧栏
 
@@ -38,6 +48,8 @@
 
 ## 从源码生成
 
+图形启动器使用 Windows 64 位 .NET Framework 自带的 csc.exe 本地编译。完整组装会在可用时自动生成三个入口。已有桌面可单独运行 `python -B scripts/build_quiet.py` 生成入口。
+
 本机需已安装 Windows 版 Orca 1.4.310、Python 3.12、Node 22 和系统自带的 Windows PowerShell 5.1。测试需要 Chrome 或 Edge。请保留至少 1.2 GiB 空间用于生成副本，日常使用和构建其他大型工程需另留余量。
 
 ```powershell
@@ -45,6 +57,7 @@ python -B scripts/build.py --check
 python -B scripts/build.py
 .\Start-Test.cmd --check
 python -B test/launcher.py
+python -B test/quiet.py --electron
 node --test test/*.test.mjs
 python -B test/screen.py
 python -B test/renderer.py
