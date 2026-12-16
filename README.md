@@ -4,7 +4,7 @@
 
 ## 试用
 
-已经在本机生成桌面副本时，双击 [Start-Teams.cmd](Start-Teams.cmd)。需要 PowerShell 7。默认在 .local/profile 中保留一套独立的 Orca 状态，首次打开可能需要登录并添加项目。Git 和系统账号登录环境可能沿用电脑设置。请保留 .local 下的目录结构，直接运行内部 EXE 会跳过启动脚本的资料目录设置。
+已经在本机生成桌面副本时，双击 [Start-Teams.cmd](Start-Teams.cmd)。启动器直接使用 Windows 自带的 Windows PowerShell 5.1，无需单独安装 PowerShell 7 或配置 PATH。默认在 .local/profile 中保留一套独立的 Orca 状态，首次打开可能需要登录并添加项目。Git 和系统账号登录环境可能沿用电脑设置。请保留 .local 下的目录结构，直接运行内部 EXE 会跳过启动脚本的资料目录设置。
 
 1. 打开 Bots 功能。用「项目与团队」旁的加号添加 Orca 项目。右上方「原生」可切回原有侧栏，需要时再切回「项目视图」。
 2. 项目右侧点「···」，选择「批量归类已有团队」。先输入团队名前缀，再勾选筛选结果。选择批量移入，或保留原归属并共享。群聊作为独立的一项，可与成员一起勾选。
@@ -16,12 +16,12 @@
 
 ## 从源码生成
 
-本机需已安装 Windows 版 Orca 1.4.310、Python 3.12、Node 22 和 PowerShell 7。测试需要 Chrome 或 Edge。请保留至少 1.2 GiB 空间用于生成副本，日常使用和构建其他大型工程需另留余量。
+本机需已安装 Windows 版 Orca 1.4.310、Python 3.12、Node 22 和系统自带的 Windows PowerShell 5.1。测试需要 Chrome 或 Edge。请保留至少 1.2 GiB 空间用于生成副本，日常使用和构建其他大型工程需另留余量。
 
 ```powershell
 python -B scripts/build.py --check
 python -B scripts/build.py
-pwsh -NoProfile -File scripts/Start-Teams.ps1 -Check
+.\Start-Teams.cmd --check
 node --test test/*.test.mjs
 python -B test/screen.py
 python -B test/renderer.py
@@ -29,7 +29,7 @@ python -B test/renderer.py
 
 [组装脚本](scripts/build.py)读取本机安装和三个渲染模块的 SHA-256 指纹，将运行文件复制到本地 .local/desktop，仅在副本中加入侧栏和适配代码。不会覆盖原版，不包含自动升级配置。此版本依赖指定构建的内部接口。上游改变后应重新确认入口、项目绑定、文件接口和权限并复测。不要在桌面副本运行中重新组装。
 
-如需使用已有团队，请先保存工作、备份资料并完全退出两版 Orca。可以在明确指定资料根路径后运行 `pwsh -NoProfile -File scripts/Start-Teams.ps1 -UseExisting -ProfileRoot "<资料根目录>"`。此选项要求已有 profile、home/.orca、Roaming、Local 和 temp，使用原有资料，应用可能写入正常使用状态。独立试用不需要这个选项。
+如需使用已有团队，请先保存工作、备份资料并完全退出两版 Orca。可以在明确指定资料根路径后运行 `.\Start-Teams.cmd --existing "<资料根目录>"`。此选项要求已有 profile、home/.orca、Roaming、Local 和 temp，使用原有资料，应用可能写入正常使用状态。独立试用不需要这个选项。
 
 ## Git 同步
 

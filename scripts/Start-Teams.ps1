@@ -5,7 +5,10 @@ $desktop=Join-Path $Base '.local\desktop'
 $exe=Join-Path $desktop 'Orca.exe'
 if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) {throw 'Run python -B scripts/build.py first'}
 if ($UseExisting) {
-   if (Get-Process -Name Orca -ErrorAction SilentlyContinue) {throw 'Please close both Orca editions yourself before choosing an existing profile.'}
+   if (Get-Process -Name Orca -ErrorAction SilentlyContinue) {
+      if ($Check) {Write-Output 'Existing profile protected: Orca is running.'}
+      exit 33
+   }
    if ($ProfileRoot) {
       $Root=(Resolve-Path -LiteralPath $ProfileRoot -ErrorAction Stop).Path
       foreach($sub in @('profile','home\.orca','Roaming','Local','temp')){
