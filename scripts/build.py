@@ -9,7 +9,7 @@ SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
 import archive
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v012'
+APP = LOCAL / 'desktop-v015'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
@@ -50,7 +50,7 @@ def build():
  b=b.replace(marker,'Dt=t[170],s&&!c?renderTeams(Dt,q,fe,j,m):Dt}function qc(')
  b+='\nimport {localTeamApi} from "./'+MAIN+'";\n'
  b+='const renderTeams=(()=>{\n'+'\n'.join(module(n) for n in ['core','panel','adapter'])
- b+='\nreturn connect(Q,k,localTeamApi,'+json.dumps(source('panel.css'))+');})();\n'
+ b+='\nreturn connect(Q,k,localTeamApi,'+json.dumps(source('panel.css'))+',{Avatar:ln,GroupFaces:Zr,layoutFaces:Xr,resolveMembers:zt});})();\n'
  for body in (a,b):
   subprocess.run(['node','--input-type=module','--check'],input=body.encode(),check=True,creationflags=subprocess.CREATE_NO_WINDOW)
  return {MAIN:a.encode(),SIDE:b.encode()}
@@ -79,7 +79,7 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v012.owned'
+ marker=LOCAL/'desktop-v015.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
  rebuilt=archive.update(source,packaged(files))
  archive.verify(rebuilt,packaged(files))

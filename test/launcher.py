@@ -21,14 +21,19 @@ def sandbox_checks(base):
     # Both desktop paths contain empty placeholders. Intercept the launch in the copy.
     scripts = base / 'scripts'
     scripts.mkdir()
-    custom = base / '.local/desktop-v012/Orca.exe'
+    custom = base / '.local/desktop-v015/Orca.exe'
     official = base / 'stock/Programs/orca/Orca.exe'
     for exe in (custom, official):
         exe.parent.mkdir(parents=True)
         exe.touch()
     for cmd in root.glob('Start-*.cmd'):
         shutil.copyfile(cmd, base/cmd.name)
-    shutil.copyfile(root/'scripts/Desktop-Guard.ps1', scripts/'Desktop-Guard.ps1')
+    for lib in ('Desktop-Guard.ps1', 'Codex-Path.ps1'):
+        shutil.copyfile(root/'scripts'/lib,scripts/lib)
+    package = base/'Mock Codex'
+    cli = package/'app/resources/codex.exe'
+    cli.parent.mkdir(parents=True)
+    cli.touch()
     source = (root/'scripts/Start-Teams.ps1').read_text(encoding='ascii')
     assert source.count('& $exe $argument') == 1
     spy = r"""
@@ -41,15 +46,18 @@ def sandbox_checks(base):
         if ($env:ORCA_HOME -ne "$r\home\.orca" -or $env:TEMP -ne "$r\temp" -or $env:TMP -ne $env:TEMP) {exit 8}
         if ($env:APPDATA -ne "$r\Roaming" -or $env:LOCALAPPDATA -ne "$r\Local") {exit 9}
         if ($env:ORCA_ENVIRONMENT -or $env:ORCA_PAIRING_CODE) {exit 10}
+        if ((Get-Command codex.exe -CommandType Application).Source -ne $env:EXPECT_CLI) {exit 11}
         Write-Output 'dispatch ok'
     }
     Test-Dispatch $argument
     """
     source = source.replace('& $exe $argument', spy).replace(
-        "$ErrorActionPreference='Stop'", "$ErrorActionPreference='Stop'\nfunction Get-CimInstance {return @()}")
+        "$ErrorActionPreference='Stop'", "$ErrorActionPreference='Stop'\nfunction Get-CimInstance {return @()}\n"
+        "function Get-AppxPackage { [pscustomobject]@{InstallLocation=$env:MOCK_PACKAGE} }")
     (scripts/'Start-Teams.ps1').write_text(source, encoding='ascii')
     teams, stock, trial = [base/f'Start-{m}.cmd' for m in ('Teams','Official','Test')]
     env = dict(LOCALAPPDATA=str(base/'stock'), ORCA_USER_DATA_PATH='ignored',
+               MOCK_PACKAGE=str(package), EXPECT_CLI=str(cli),
                ORCA_PAIRING_CODE='synthetic', ORCA_ENVIRONMENT='synthetic')
     pointer = base/'.local/shared-profile.txt'
     shared = base/'资料 & data'

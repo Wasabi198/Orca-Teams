@@ -62,7 +62,13 @@ try{
  if(node.hasAttribute('data-teams'))throw Error('Restore failed')
  sh.querySelector('.mode').click()
  if(!node.hasAttribute('data-teams'))throw Error('Return failed')
- document.title='PASS native ASAR, workspace, fold, expand, view switch'
+ const badge=document.createElement('div')
+ document.body.append(badge)
+ root(badge).render(h(app.iv,{bot:{name:'Test',id:'mock',hostId:'local',avatar:'mascot:J1'}}))
+ await new Promise(resolve=>setTimeout(resolve,650))
+ const image=badge.querySelector('img')
+ if(!image?.complete||!image.naturalWidth)throw Error('Native ASAR mascot failed to load')
+ document.title='PASS native ASAR, workspace, fold, expand, view switch, mascot'
 }catch(e){fail(e)}
 </script>"""
 def runner(tmp):

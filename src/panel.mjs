@@ -1,6 +1,6 @@
 import {TEAM_KEY, director, COMMON, LOOSE, sid, loadState, catalog, locate, assign, orderBefore, groups, rolesFromText, digest, provision, payload} from './core.mjs'
 
-export function mount(root, host, css, storage=localStorage){
+export function mount(root, host, css, storage=localStorage,showFaces=null){
  const sh=root.shadowRoot||root.attachShadow({mode:'open'})
  const el=(tag,cl='',text='')=>{const e=document.createElement(tag);e.className=cl;e.textContent=text;return e}
  const style=el('style','',css),header=el('header'),body=el('main'),foot=el('footer'),notice=el('aside')
@@ -192,7 +192,12 @@ export function mount(root, host, css, storage=localStorage){
    })
  }
  function paint(){
-   const r=groups(data,t,find.value),frag=document.createDocumentFragment()
+   const r=groups(data,t,find.value),frag=document.createDocumentFragment(),faces=[]
+   const botsByHost=new Map()
+   if(showFaces)for(const x of data.members)if(x.kind==='bot'){
+     if(!botsByHost.has(x.host))botsByHost.set(x.host,new Map())
+     botsByHost.get(x.host).set(x.id,x.raw)
+   }
    const lead=btn('总秘书','跨项目汇总与交接',manager,'lead')
    lead.prepend(el('span','diamond','✦'))
    lead.append(el('small','',data.members.filter(x=>x.busy).length+' 忙 · '+data.members.filter(x=>x.unread).length+' 未读'))
@@ -214,8 +219,15 @@ export function mount(root, host, css, storage=localStorage){
          const row=el('div','line entry'+(x.key===active?' current':''))
          const label=btn('',x.name,()=>host.open(x),'row')
          const status=x.paused?'paused':x.alert?'attention':x.busy?'busy':'idle'
-         const tag=x.kind==='group'?'群':t.secretaries[p.key]===x.key?'秘':x.key===t.chief?'总':Array.from(x.name.replace(p.name,'').replace(/^[ ·-]+/,''))[0]||'人'
-         label.append(el('i',status,tag),el('span','name',x.name))
+         const role=t.secretaries[p.key]===x.key?'秘书':x.key===t.chief?'总秘书':''
+         const tag=x.kind==='group'?'群':Array.from(x.name.replace(p.name,'').replace(/^[ ·-]+/,''))[0]||'人'
+         const icon=el('i',status)
+         const slot=el('slot','',tag)
+         slot.name='face-'+faces.length
+         icon.append(slot)
+         if(showFaces)faces.push({slot:slot.name,key:JSON.stringify([p.key,x.key]),item:x,bots:botsByHost.get(x.host)})
+         label.append(icon,el('span','name',x.name))
+         if(role)label.append(el('small','role',role))
          if(locate(x,t).length>1)label.append(el('small','','共享'))
          if(x.unread)label.append(el('b','unread','●'))
          if(status!=='idle')label.append(el('small',status,x.paused?'暂停':x.alert?'待办':'工作中'))
@@ -230,6 +242,7 @@ export function mount(root, host, css, storage=localStorage){
      frag.append(box)
    }
    const pos=body.scrollTop;body.replaceChildren(frag);body.scrollTop=pos
+   showFaces?.(faces)
  }
  function switchMode(){
    native=!native;root.toggleAttribute('data-native',native)

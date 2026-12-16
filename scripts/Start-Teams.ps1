@@ -2,7 +2,7 @@ param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
 if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
-$desktop=Join-Path $Base '.local\desktop-v012'
+$desktop=Join-Path $Base '.local\desktop-v015'
 $mode='custom'
 if ($Official) {
     $desktop=Join-Path $env:LOCALAPPDATA 'Programs\orca'
@@ -41,7 +41,14 @@ if (-not $Isolated) {
         if (-not (Test-Path -LiteralPath $path -PathType Container)) {exit 35}
     }
 }
-$previous=Join-Path $Base '.local\desktop\Orca.exe'
+$previous=@((Join-Path $Base '.local\desktop\Orca.exe'),(Join-Path $Base '.local\desktop-v012\Orca.exe'))
+. (Join-Path $PSScriptRoot 'Codex-Path.ps1')
+$cli=Set-OrcaTeamsChildPath $desktop
+if ($Check) {
+    if ($cli -and (Get-Command codex.exe -CommandType Application -ErrorAction SilentlyContinue).Source -eq $cli) {
+        Write-Output 'Codex CLI found on launch PATH'
+    } else {Write-Output 'Codex CLI not confirmed on launch PATH'}
+}
 . (Join-Path $PSScriptRoot 'Desktop-Guard.ps1')
 if ($Check) {
     $hash=[Security.Cryptography.SHA256]::Create()
@@ -71,7 +78,6 @@ try {
     foreach ($name in $profileEnv.Keys) {[Environment]::SetEnvironmentVariable($name,$profileEnv[$name],'Process')}
     $env:ORCA_ENVIRONMENT=$null
     $env:ORCA_PAIRING_CODE=$null
-    $env:PATH=(Join-Path $desktop 'resources\bin')+';'+$env:PATH
     $argument="--user-data-dir=$data"
     # User-initiated desktop launch only. Check mode always returns above.
     Set-Location -LiteralPath $desktop
