@@ -63,10 +63,30 @@ export function mount(root, host, css, storage=localStorage){
      save(next);close()
    }))
  }
+ function batch(p){
+   dialog('批量归类 · '+p.name)
+   add(tip('勾选团队成员及群聊。只保存侧栏归属，不移动聊天、记忆或工作目录。'))
+   const filter=field('按名称筛选','')
+   const choices=[]
+   add(btn('勾选筛选结果','勾选筛选结果',()=>{for(const [l,c] of choices)if(!l.hidden)c.checked=true},'opt'))
+   for(const x of data.members.filter(x=>!locate(x,t).includes(p.key))){
+     const l=el('label','ck',(x.kind==='group'?'群聊 · ':'')+x.name+' · '+x.host+' · '+x.id.slice(-5))
+     const cb=el('input');cb.type='checkbox';l.prepend(cb);add(l);choices.push([l,cb,x])
+   }
+   filter.oninput=()=>{for(const [l,,x] of choices)l.hidden=!x.name.toLowerCase().includes(filter.value.trim().toLowerCase())}
+   function apply(mode){
+     const selected=choices.filter(([,c])=>c.checked)
+     if(!selected.length)throw Error('请至少勾选一项')
+     save(selected.reduce((state,[,,x])=>assign(state,x,p.key,mode),t))
+     close();notify('已更新 '+selected.length+' 项')
+   }
+   add(action('批量移入',()=>apply('move')),btn('保留原归属并共享','批量共享',()=>apply('share'),'opt'))
+ }
  function settings(p){
    dialog(p.name+' · 项目管理')
    const candidates=data.members.filter(x=>!(locate(x,t).includes(p.key))).map(x=>[x.key,x.name+' · '+x.host+' · '+x.id.slice(-5)])
    if(candidates.length){
+     add(btn('批量归类已有团队','批量归类已有团队',()=>batch(p),'opt'))
      const sel=select('已有成员或群聊',candidates)
      add(action('移入此项目',()=>{save(assign(t,member(sel.value),p.key));close()}),
          btn('共享到这里','共享到这里',()=>{save(assign(t,member(sel.value),p.key,'share'));close()},'opt'))

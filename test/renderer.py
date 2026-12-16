@@ -34,6 +34,15 @@ try {
  if(sh.querySelectorAll('article').length!==5)throw Error('Expected three projects and two special sections')
  sh.querySelectorAll('article button.folder')[1].click()
  if(sh.querySelectorAll('article')[1].textContent.includes('制片'))throw Error('Fold failure')
+ const {oct:Tooltip}=await import("./client-CbSR-CuJ.js")
+ const {Ft:Provider}=await import("./space-window-state-BllDpnEI.js")
+ const native=document.createElement('div')
+ native.setAttribute('data-sidebar-bots-split','');document.body.append(native)
+ const nr=root(native)
+ nr.render(React.createElement(Tooltip,null,React.createElement(Provider,null,React.createElement(sb.SidebarBotsSection,{reorderable:true,onOpenBot:()=>{}}))))
+ await new Promise(r=>setTimeout(r,1000))
+ if(!native.querySelector('.ot-shell')?.shadowRoot?.querySelector('.folder')){if(!document.title.startsWith('FAIL'))throw Error('Native component mount error')}
+ nr.unmount();native.remove()
  if(!document.title.startsWith('FAIL'))document.title='PASS renderer'
 } catch(e){fail(e)}
 </script>""".replace('SIDEBAR',build.SIDE).replace('MAIN',build.MAIN)
@@ -64,7 +73,7 @@ def check():
  try:
   browser=next(x for x in [Path(os.environ['ProgramFiles'])/'Google/Chrome/Application/chrome.exe',Path(os.environ['ProgramFiles(x86)'])/'Microsoft/Edge/Application/msedge.exe'] if x.is_file())
   with tempfile.TemporaryDirectory(dir=build.LOCAL,ignore_cleanup_errors=True) as tmp:
-   args=[str(browser),'--headless=new','--user-data-dir='+tmp,'--disable-background-networking','--no-first-run','--disable-sync','--mute-audio','--disable-gpu','--window-size=290,760','--virtual-time-budget=4000','--dump-dom','--screenshot='+str(build.LOCAL/'renderer.png'),'http://127.0.0.1:'+str(server.server_port)+prefix]
+   args=[str(browser),'--headless=new','--user-data-dir='+tmp,'--disable-background-networking','--no-first-run','--disable-sync','--mute-audio','--disable-gpu','--window-size=290,760','--virtual-time-budget=12000','--dump-dom','--screenshot='+str(build.LOCAL/'renderer.png'),'http://127.0.0.1:'+str(server.server_port)+prefix]
    out=sp.run(args,creationflags=sp.CREATE_NO_WINDOW,capture_output=True,timeout=30)
    title=re.search('<title>(.*?)</title>',out.stdout.decode('utf8','replace'),re.S)
    print(title[1] if title else 'no output')

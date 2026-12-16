@@ -82,6 +82,12 @@ export async function scenario(css){
  await click('切换侧栏视图');check(node.hasAttribute('data-native'),'back')
  await click('切换侧栏视图');check(!node.hasAttribute('data-native'),'native')
  await click('工作室');await click('公路影像');await click('公共助手')
+ await click('管理 林间小镇');await click('批量归类已有团队')
+ const filter=$('dialog input');filter.value='制片';filter.dispatchEvent(new Event('input'))
+ await click('勾选筛选结果')
+ check($$('dialog input[type=checkbox]:checked').length===1,'filtered batch')
+ await click('批量移入')
+ check($('article').textContent.includes('制片'),'batch')
  check(!$('article').querySelector('input'),'no inputs')
  return count
 }
