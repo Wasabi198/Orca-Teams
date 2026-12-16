@@ -9,11 +9,9 @@ using System.Windows.Forms;
 internal static class QuietLauncher {
     static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
     static readonly string Local = Path.Combine(Root, ".local");
-    static readonly string Name = Path.GetFileNameWithoutExtension(Application.ExecutablePath);
-    static readonly string Mode = Name == "Start-Test" ? "test" : Name == "Start-Official" ? "official" : "custom";
     static readonly object Sync = new object();
     static readonly Dictionary<string,DateTime> Last = new Dictionary<string,DateTime>();
-    static readonly string Log = Path.Combine(Local, "logs", Mode + ".log");
+    static readonly string Log = Path.Combine(Local, "logs", "custom.log");
 
     // Never persist command lines, profile locations, messages or raw client output.
     static void Record(string code) {
@@ -49,8 +47,7 @@ internal static class QuietLauncher {
     static int Run(bool check) {
         string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         string script = Path.Combine(Root, @"scripts\Start-Teams.ps1");
-        string flags = Mode=="test" ? " -Isolated" : Mode=="official" ? " -Official" : "";
-        var info=Info(ps,"-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File \""+script+"\""+flags+(check?" -Check":" -Prepare"));
+        var info=Info(ps,"-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File \""+script+"\""+(check?" -Check":" -Prepare"));
         info.WindowStyle=ProcessWindowStyle.Hidden;
         if (Directory.Exists(Local)) info.EnvironmentVariables["TEMP"]=info.EnvironmentVariables["TMP"]=Local;
         using (var prep = Process.Start(info))
