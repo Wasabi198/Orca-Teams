@@ -37,8 +37,11 @@ def build():
  for signature in ['function x6(','function jLe(','function jIe(','function C3(','function A3(','function E4(']:
   if a.count(signature)!=1: raise RuntimeError(signature)
  a+='\nimport {i as teamOpenTree} from "./worktree-activation-SmE15t-T.js";\n'
- a+='export const localTeamApi=(()=>{\n'+module('bridge')+"""
- return makeBridge(()=>K.getState(),jLe,x6,jIe,A3,C3,method=>oc(E4('local'),method,method==='bots.list'?undefined:{}),Lm,teamOpenTree)
+ a+='import {CSt as team_j,dc as team_d,uR as team_m,hR as team_r,pR as team_w,cPt as team_e,mPt as team_h} from "./client-CbSR-CuJ.js";\n'
+ a+='export const localTeamApi=(()=>{\n'+module('bridge')+'\n'+module('skills')+"""
+ const api=makeBridge(()=>K.getState(),jLe,x6,jIe,A3,C3,method=>oc(E4('local'),method,method==='bots.list'?undefined:{}),Lm,teamOpenTree)
+ api.install=kitInstaller(()=>K.getState(),{join:team_j,dir:team_d,mkdir:team_m,read:team_r,write:team_w,missing:team_e,hash:team_h},()=>oc(E4("local"),"bots.list",undefined))
+ return api
 })();\n"""
  marker='Dt=t[170],Dt}function qc('
  if b.count(marker)!=1:raise RuntimeError('Unknown sidebar')

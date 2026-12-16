@@ -92,13 +92,16 @@ export function mount(root, host, css, storage=localStorage){
      save({...t,templates:[...t.templates.filter(x=>x.name!==copy.name),copy]});templates(p,t.templates.length-1);notify('已保存到当前客户端')
    },'opt'))
    const cb=el('input');cb.type='checkbox';cb.checked=true
-   const l=el('label','ck','同时建原生群聊');l.prepend(cb);add(l,tip('本机创建 Codex 成员并绑定当前项目。不会自动发消息或开启定时任务。'))
+   const l=el('label','ck','同时建原生群聊');l.prepend(cb)
+   const kit=el('input');kit.type='checkbox';kit.checked=typeof host.install==='function';kit.disabled=!kit.checked
+   const k=el('label','ck','为新成员安装岗位技能和本地经验索引');k.prepend(kit);add(l,k,tip('本机创建 Codex 成员并绑定当前项目。不会自动发消息或开启定时任务。'))
    add(action('预览名单',()=>{
      const a=rolesFromText(roles.value)
      if(!prefix.value.trim())throw Error('成员名前缀不能为空')
-     const plan={project:p,prefix:prefix.value,roles:a,room:cb.checked}
+     const plan={project:p,prefix:prefix.value,roles:a,room:cb.checked,skills:kit.checked}
      dialog('确认建组')
      add(tip(p.name+' · '+p.sources.map(s=>s.path).join(' / ')),el('pre','',a.map(([name])=>plan.prefix+name).join('\n')+(cb.checked?'\n群聊 · '+plan.prefix+'制作组':'')))
+     if(kit.checked)add(tip('使用新建 Bot 的 Home，新增 skills/orca-team-role。保留已有文件，不修改项目源码。'))
      add(tip('同一模板中断后可重新运行。已确认创建的同名成员将跳过。'))
      add(action('确认创建或续建',async()=>{
        await exclusive(()=>provision(plan,{

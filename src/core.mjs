@@ -134,13 +134,13 @@ export function digest(rows){
 }
 // Persist a receipt after every successful operation. Unknown names never get adopted.
 export async function provision(plan,ctx){
-  const {project,prefix,roles,room}=plan
+  const {project,prefix,roles,room,skills}=plan
   const names=roles.map(([n])=>prefix+n)
   const gid=prefix+'制作组'
   if(room && roles.length<2)throw Error('群聊需要至少两名成员')
   if(room && names.includes(gid))throw Error('群名与岗位冲突')
   const pool=await ctx.list()
-  const tasks=roles.map(([role,desc],i)=>({role,kind:'bot',name:names[i],input:payload(names[i],desc,project)}))
+  const tasks=roles.map(([role,desc],i)=>({role,kind:'bot',name:names[i],input:payload(names[i],desc+(skills?" 先阅读 skills/orca-team-role/SKILL.md。":""),project),purpose:desc}))
   if(room)tasks.push({role:'群聊',kind:'group',name:gid})
   for(const t of tasks){
     t.key=sid('receipt',project.key,t.name.toLowerCase())
@@ -159,7 +159,10 @@ export async function provision(plan,ctx){
       t.id=result.id
       ctx.save(t.key,t.id,t.kind,t.role)
     }
-    if(t.kind==='bot')ids.push(t.id)
+    if(t.kind==='bot'){
+      if(skills) await ctx.install({...t,project})
+      ids.push(t.id)
+    }
   }
   return ids
 }
