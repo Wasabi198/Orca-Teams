@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {teamEncode,teamDecode,teamHomePort,teamInstall,teamTranscript,teamValidate,teamPath,teamIdentity} from '../src/packs.mjs'
+import {teamEncode,teamDecode,teamRead,teamGroups,teamHomePort,teamInstall,teamTranscript,teamValidate,teamPath,teamIdentity} from '../src/packs.mjs'
 const sample=()=>({name:'示例成员',bot:{model:'sample-model',effort:'high',avatar:'mascot:A1'},role:'审校',
  memory:[{path:'MEMORY.md',text:'领域结论'},{path:'memory/a.md',text:'结构经验'}],
  skills:[{name:'sample',files:[{path:'SKILL.md',text:'# sample'},{path:'data/tool.py',text:'print("example")'},{path:'data/icon.png',base64:'AQID'}]}],
@@ -98,4 +98,23 @@ test('existing target: never replace identity, roles, edited notes or linked des
  await teamInstall(b,home,false)
  assert.equal(f.writes.length,prev)
  assert.match(f.store.get('MEMORY.md'),/^早期/);assert.equal(f.store.get('SOUL.md'),'默认')
+})
+test('v1 remains compatible, v2 group references are hashed, ordered and scoped to the package',async()=>{
+ const users=[sample(),{...sample(),name:'第二位'},{...sample(),name:'第三位'}]
+ const legacy=await teamEncode(users)
+ assert.equal(JSON.parse(new TextDecoder().decode(legacy)).version,1)
+ assert.deepEqual(await teamRead(blob(legacy)),{bots:users,groups:[]})
+ const groups=[{name:'A',members:[0,2]},{name:'B',members:[1,2]}]
+ const raw=await teamEncode(users,groups)
+ assert.deepEqual(await teamRead(blob(raw)),{bots:users,groups})
+ const changed=JSON.parse(new TextDecoder().decode(raw))
+ changed.groups[0].members.reverse()
+ await assert.rejects(teamRead(blob(JSON.stringify(changed))),/完整性/)
+})
+test('block dangling references, local identifiers and group collisions',()=>{
+ const bots=[sample(),{name:'能力包',memory:sample().memory,skills:[],chats:[]}]
+ for(const members of [[],[0,0],[0,2],[-1],[1],['0'],[0.5]])assert.throws(()=>teamGroups(bots,[{name:'test',members}]))
+ const g={name:'group',members:[0]}
+ for(const changed of [{...g,botIds:['a']},{...g,name:bots[0].name},{...g,sessionId:'old'}])assert.throws(()=>teamGroups(bots,[changed]))
+ assert.throws(()=>teamGroups(bots,[g,g]))
 })

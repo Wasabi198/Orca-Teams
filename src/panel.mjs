@@ -49,7 +49,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  const member=key=>data.members.find(x=>x.key===key)
  const packs=teamPanel({host,el,btn,add,tip,action,field,select,modal,msg,call,close,exclusive,notify,rows,members:()=>data.members,
    dialog:name=>{if(!dialog(name))return false;modal.classList.add('wide');return true},
-   place:(id,p)=>{const next=assign(t,{key:sid('bot','local',id)},p.key)
+   place:(id,p,kind='bot')=>{const next=assign(t,{key:sid(kind,'local',id)},p.key)
     save({...next,collapsed:{...next.collapsed,[p.key]:false}})}
  })
  function move(x){
@@ -60,6 +60,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
     add(action('复制 Bot',()=>packs.create(p,x)),btn('导出单文件包','导出单文件包',()=>packs.exportBots(x),'opt'),
         btn('查看聊天存档','查看聊天存档',()=>packs.archives(x),'opt'))
    }
+   if(x.kind==='group'&&x.host==='local')add(action('导出小组包',()=>packs.exportBots(x)))
    const options=rows().filter(p=>p.key!==LOOSE)
    const selected=locate(x,t)
    const checks=options.map(p=>{
@@ -273,6 +274,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  modal.append(dismiss,title,content,msg)
  modal.onclose=()=>{if(!modal.open){content.replaceChildren();msg.textContent=''}}
  packs.drag(body)
+ const unbind=host.drops?.register({root,modal,open:packs.receive})
  modal.oncancel=e=>{if(locked)e.preventDefault()}
  find.oninput=paint
  foot.textContent='拖动归类 · Ctrl 共享 · 拖入 Teams 包'
@@ -280,8 +282,8 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  const split=root.closest('[data-sidebar-bots-split]')
  const reload=e=>{if(e.key===TEAM_KEY){t=loadState(storage.getItem(TEAM_KEY));paint()}}
  window.addEventListener('storage',reload)
- return {render(s,entries,facts,current){
+ return {openPackage:packs.receive,modal,render(s,entries,facts,current){
    data=catalog(s,entries,facts);active=current;paint()
    if(!native)split?.setAttribute('data-teams','')
- },dispose(){ages?.bind([]);split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
+ },dispose(){unbind?.();ages?.bind([]);split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
 }

@@ -62,6 +62,25 @@ try{
  create.click()
  if(sh.querySelectorAll('dialog select')[1]?.value!=='')throw Error('Inheritance not opt-in')
  sh.querySelector('.exit').click()
+ const sample={name:'Sample',bot:{},memory:[],skills:[],chats:[]}
+ const bytes=await app.localTeamApi.pack.teamEncode([sample,{...sample,name:'Other'}],[{name:'Demo',members:[0,1]}])
+ const transfer=new DataTransfer()
+ transfer.items.add(new File([bytes],'test.orcateam'))
+ const emit=()=>document.body.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,composed:true,dataTransfer:transfer}))
+ const waitFor=async f=>{for(let i=0;i<50&&!f();i++)await new Promise(resolve=>setTimeout(resolve,25));return f()}
+ if(emit()||!await waitFor(()=>sh.querySelector('dialog[open] .import-room')))throw Error('Window package missed')
+ sh.querySelector('.exit').click()
+ await new Promise(resolve=>setTimeout(resolve,50))
+ const priorList=app.localTeamApi.list
+ app.localTeamApi.list=async()=>[]
+ node.style.setProperty('display','none','important')
+ if(emit())throw Error('Fallback missed')
+ const alt=await waitFor(()=>document.querySelector('.ot-detached')?.shadowRoot?.querySelector('dialog[open] .import-room'))
+ if(!alt)throw Error('No preview with hidden sidebar')
+ alt.getRootNode().querySelector('.exit').click()
+ if(!await waitFor(()=>!document.querySelector('.ot-detached')))throw Error('Fallback not released')
+ app.localTeamApi.list=priorList
+ node.style.display=''
  const b=sh.querySelector('button.folder')
  b.click()
  if(sh.querySelector('.workspace'))throw Error('Collapse failed')
@@ -77,7 +96,7 @@ try{
  await new Promise(resolve=>setTimeout(resolve,650))
  const image=badge.querySelector('img')
  if(!image?.complete||!image.naturalWidth)throw Error('Native ASAR mascot failed to load')
- document.title='PASS native ASAR, package dialog, opt-in, workspace, fold, expand, view switch, mascot'
+ document.title='PASS native ASAR, window/group drop, hidden sidebar, opt-in, workspace, fold, expand, view switch, mascot'
 }catch(e){fail(e)}
 </script>"""
 def runner(tmp):

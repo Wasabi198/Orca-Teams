@@ -2,7 +2,7 @@ param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
 if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
-$desktop=Join-Path $Base '.local\desktop-v020'
+$desktop=Join-Path $Base '.local\desktop-v021'
 $mode='custom'
 if ($Official) {
     $desktop=Join-Path $env:LOCALAPPDATA 'Programs\orca'
@@ -41,7 +41,7 @@ if (-not $Isolated) {
         if (-not (Test-Path -LiteralPath $path -PathType Container)) {exit 35}
     }
 }
-$previous=@((Join-Path $Base '.local\desktop-v018\Orca.exe'),(Join-Path $Base '.local\desktop\Orca.exe'),(Join-Path $Base '.local\desktop-v012\Orca.exe'),(Join-Path $Base '.local\desktop-v015\Orca.exe'),(Join-Path $Base '.local\desktop-v016\Orca.exe'))
+$previous=@((Join-Path $Base '.local\desktop-v020\Orca.exe'),(Join-Path $Base '.local\desktop-v018\Orca.exe'),(Join-Path $Base '.local\desktop\Orca.exe'),(Join-Path $Base '.local\desktop-v012\Orca.exe'),(Join-Path $Base '.local\desktop-v015\Orca.exe'),(Join-Path $Base '.local\desktop-v016\Orca.exe'))
 . (Join-Path $PSScriptRoot 'Codex-Path.ps1')
 $cli=Set-OrcaTeamsChildPath $desktop
 if (-not $Official) {$profileEnv.ORCA_TEAMS_TOAST_MODE=Get-OrcaTeamsToastMode}

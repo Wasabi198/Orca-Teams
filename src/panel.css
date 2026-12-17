@@ -20,3 +20,24 @@ dialog button:disabled{opacity:.45}.pack-mode{font-size:12px;color:var(--accent)
 .pack-submit{position:sticky;bottom:0;z-index:1;box-shadow:0 0 0 6px var(--popover,#22252a)}
 dialog.wide output:not(:empty){position:sticky;bottom:40px;background:var(--popover,#22252a);z-index:2;max-height:100px;overflow:auto}
 dialog.wide>section{padding-bottom:4px}
+.pack-list,.pack-rooms{display:grid;gap:8px}
+.pack-rooms:not(:empty){margin:8px 0 12px;padding:10px;background:var(--wash);border-radius:10px}
+.pack-rooms p{margin:0}.pack-top,.pack-actions{display:flex;align-items:center;gap:8px}
+.pack-person{border:1px solid var(--edge);border-radius:10px;min-width:0;padding:0 12px}
+.pack-top{min-height:40px}.pack-top strong,.pack-top label.ck{flex:1;min-width:0;margin:6px 0;overflow-wrap:anywhere}
+.pack-top button{margin:0;font-size:12px;justify-content:center;flex-shrink:0}
+.pack-top .pack-fold{color:var(--accent);min-width:58px}.pack-top .pack-remove{font-size:17px;color:var(--mut);line-height:1}
+.pack-remove:hover{color:#e48a75}.pack-options .pack-card{margin:0;padding:3px 0 8px;border:none;border-top:1px solid var(--edge);border-radius:0}
+.pack-actions{margin:12px 0 6px;flex-wrap:wrap}.pack-actions button{flex:1 1 110px;margin:0;justify-content:center}
+.pack-count{color:var(--mut);font-size:12px;white-space:nowrap}
+.pack-picker{border:1px solid var(--edge);background:var(--hover);border-radius:9px;padding:8px}
+.pack-results{overflow:auto;max-height:170px;margin-top:5px;overscroll-behavior:contain}
+.pack-choice{display:block;width:100%;margin:0;overflow-wrap:anywhere;padding:8px 10px}
+.pack-choice:before{content:'＋';color:var(--accent);margin-right:8px}
+.pack-list[hidden],.pack-options[hidden],.pack-picker[hidden]{display:none!important}
+:host(.ot-detached)>:not(dialog){display:none!important}
+.pack-scroll{max-height:45vh;overflow-y:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.pack-scroll:has(+.pack-actions+.pack-picker:not([hidden])){max-height:21vh}
+.pack-picker .pack-results{max-height:min(17vh,170px)}
+.pack-list{grid-template-columns:minmax(0,1fr)}
+.pack-group strong{overflow-wrap:anywhere}

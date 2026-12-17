@@ -84,23 +84,42 @@ export function teamValidate(bots){
  teamCheck(count<=1024&&teamText.encode(JSON.stringify(bots)).length<=teamLimit,'包体超过 32 MiB 或 1024 个文件')
  return bots
 }
-export async function teamEncode(bots){
- const data=teamValidate(bots),sha256=await teamDigest(JSON.stringify(data))
- const bytes=teamText.encode(JSON.stringify({format:'orca-teams',version:1,sha256,bots:data}))
+export function teamGroups(bots,groups){
+ teamUnique(groups,'name',32)
+ const labels=new Set(bots.map(b=>b.name.toLowerCase()))
+ for(const row of groups){
+  teamShape(row,['name','members'])
+  teamContent(row.name,256)
+  teamCheck(row.name.trim()===row.name&&row.name.length<=64&&!/\p{Cc}/u.test(row.name)&&!labels.has(row.name.toLowerCase()),'小组名称无效或与成员重名')
+  const refs=row.members
+  teamCheck(Array.isArray(refs)&&refs.length>=1&&refs.length<=32&&new Set(refs).size===refs.length,'小组没有成员或引用重复')
+  teamCheck(refs.every(i=>Number.isInteger(i)&&i>=0&&i<bots.length&&bots[i].bot),'小组引用了不存在的成员或匿名能力')
+ }
+ return groups
+}
+export async function teamEncode(bots,groups=[]){
+ teamValidate(bots);teamGroups(bots,groups)
+ // Retain byte-compatible v1 output when there is no group metadata.
+ const v=groups.length?2:1,body=v===2?{bots,groups}:{bots}
+ const sha256=await teamDigest(JSON.stringify(v===2?body:bots))
+ const bytes=teamText.encode(JSON.stringify({format:'orca-teams',version:v,sha256,...body}))
  teamCheck(bytes.length<=teamLimit,'包体超出 32 MiB')
  return bytes
 }
-export async function teamDecode(file){
+export async function teamRead(file){
  teamCheck(file&&/\.orcateam$/i.test(file.name)&&file.size>0&&file.size<=teamLimit,'请选择单个不超过 32 MiB 的 .orcateam 文件')
  let pack
  try{pack=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer()))}
  catch{throw Error('文件损坏或格式不正确')}
- teamShape(pack,['format','version','sha256','bots'])
- teamCheck(pack.format==='orca-teams'&&pack.version===1,'无法识别此包的版本')
+ const v=pack?.version
+ teamShape(pack,['format','version','sha256','bots',...v===2?['groups']:[]])
+ teamCheck(pack.format==='orca-teams'&&(v===1||v===2),'无法识别此包的版本')
  const bots=teamValidate(pack.bots)
- teamCheck(await teamDigest(JSON.stringify(bots))===pack.sha256,'完整性校验失败，文件可能被改动')
- return bots
+ const groups=teamGroups(bots,v===2?pack.groups:[])
+ teamCheck(await teamDigest(JSON.stringify(v===2?{bots,groups}:bots))===pack.sha256,'完整性校验失败，文件可能被改动')
+ return {bots,groups}
 }
+export async function teamDecode(file){return (await teamRead(file)).bots}
 export async function teamTranscript(rpc,chat){
  const sessionId=chat.liveSessionId||chat.chatId
  teamCheck(sessionId,'缺少会话标识')

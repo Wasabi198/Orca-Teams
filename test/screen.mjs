@@ -1,6 +1,7 @@
 // Browser fixture uses local synthetic identities only.
 import { mount } from '../src/panel.mjs'
 import { makeBridge } from '../src/bridge.mjs'
+import {teamWindowDrops} from '../src/package-drop.mjs'
 import { sid } from '../src/core.mjs'
 export async function scenario(css){
  const s={projects:[],repos:[],worktreesByRepo:{},folderWorkspaces:[]}
@@ -18,15 +19,16 @@ export async function scenario(css){
    s.repos.push({id,path:'D:/demo/'+label})
    s.worktreesByRepo[id]=[{id:'w'+i,displayName:label+' · 主工作区'}]
  }
- push('小镇制作组','g','group','p0')
+ push('小镇制作组','g','group','p0').members=['r1','r2'].map(botId=>({botId,sessionId:'session-private'}))
  for(const [i,name] of ['秘书','策划','场景','灯光','动画','验收'].entries())push(name,'r'+i,'bot','p0')
  push('制片','extra','bot','p1');push('跨项目助理','chief','bot')
  const local=makeBridge(()=>({openModal:id=>events.push(id)}),
   async(_,arg)=>{events.push(arg);return push(arg.name,'new'+entries.length,'bot',arg.projectId)},
   (b,opts)=>events.push([b.name,opts?.draft]),g=>events.push(g.name),
-  async(_,verb,arg)=>{events.push(verb);return {group:push(arg.name,'newroom','group')}},
+  async(_,verb,arg)=>{events.push(verb);const group=push(arg.name,'room'+entries.length,'group');group.members=arg.botIds.map(botId=>({botId}));return {group}},
   async()=>{},async()=>({bots:entries.filter(e=>e.bot).map(e=>e.bot),groups:entries.filter(e=>e.group).map(e=>e.group)}),
   ()=>true,w=>events.push(w))
+ local.drops=teamWindowDrops(window,()=>{throw Error('unexpected detached panel')})
  const store=new Map(), storage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)}
  const node=document.querySelector('#preview')
  let view=mount(node,local,css,storage)
@@ -133,6 +135,22 @@ export async function scenario(css){
  await click('关闭')
  await click('管理 读者');await click('导出单文件包');await settle()
  await groupClick('聊天记录');await ck('主聊天')
+ check($('.pack-person')&&$$('.pack-person').length===1&&!$('.pack-choice'),'only current member visible')
+ await click('收起 读者')
+ check($('.pack-options').hidden&&cb('主聊天').checked,'collapse keeps selection')
+ await click('展开 读者')
+ check(!$('.pack-options').hidden&&cb('主聊天').checked,'expand keeps selection')
+ await click('新增 Bot')
+ check(!$$('.pack-choice').some(b=>b.title==='添加 读者'),'exclude selected')
+ const search=$('.pack-picker input')
+ search.value='灯光';search.dispatchEvent(new Event('input'))
+ check($$('.pack-choice').length===1,'member filter')
+ await click('添加 灯光')
+ check($$('.pack-person').length===2&&$('.pack-picker').hidden,'add just one')
+ await click('收起 灯光')
+ check(!$('.pack-options').hidden&&$$('.pack-options')[1].hidden,'independent collapse')
+ await click('移除 灯光')
+ check($$('.pack-person').length===1&&cb('主聊天').checked,'independent removal')
  await click('生成单文件包');await until(()=>$('dialog h2').textContent.includes('保存'))
  check($('dialog h2').textContent.includes('保存')&&$('dialog pre').textContent.includes('1 段聊天'),'assembled '+$('output').textContent)
  let saved
@@ -141,7 +159,7 @@ export async function scenario(css){
  check(saved?.size>0&&!$('dialog').open,'single package saved')
  const send=async (file,el)=>{
   const transfer=new DataTransfer();transfer.items.add(file)
-  el.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer,cancelable:true}))
+  el.dispatchEvent(new DragEvent('drop',{bubbles:true,composed:true,dataTransfer:transfer,cancelable:true}))
   await settle()
  }
  await send(saved,$$('article')[1].querySelector('.line'));await until(()=>$('dialog h2').textContent==='安装 Teams 包')
@@ -163,5 +181,47 @@ export async function scenario(css){
  await send(new File(['invalid'],'invalid.orcateam'),$('main'))
  await until(()=>$('aside').textContent.includes('损坏'))
  check(entries.length===n&&$('aside').textContent.includes('损坏'),'bad package blocked '+$('aside').textContent)
+ const chat=document.createElement('textarea');document.body.append(chat)
+ let attachments=0;chat.addEventListener('drop',()=>attachments++)
+ await send(new File(['ok'],'notes.txt'),chat)
+ check(attachments===1&&!$('dialog').open,'ordinary file left to app')
+ await send(saved,chat);await until(()=>$('dialog').open)
+ check(attachments===1&&$('dialog h2').textContent==='安装 Teams 包','chat drop intercepted')
+ await click('关闭')
+ await send(saved,document.body);await until(()=>$('dialog').open)
+ check($('dialog').open&&$('dialog h2').textContent==='安装 Teams 包','blank window drop')
+ await click('关闭')
+ await click('Teams 包');await click('导出 Bot、小组与能力包')
+ check(!$('.pack-person')&&!$('.pack-choice'),'no automatic list')
+ await click('新增小组');await click('添加 小镇制作组')
+ check($$('.pack-person').length===2&&$$('.pack-options').every(v=>v.hidden),'group members start collapsed')
+ await click('新增小组');await click('添加 工作室 · 制作组')
+ check($$('.pack-group').length===2&&$$('.pack-person').length===4,'multi group')
+ await click('关闭')
+ await click('管理 小镇制作组');await click('导出小组包')
+ check($$('.pack-person').length===2&&$('.pack-group').textContent.includes('小镇制作组'),'direct group export')
+ await click('展开 场景');await groupClick('经验');await ck('MEMORY.md')
+ await send(saved,chat)
+ check(attachments===1&&cb('MEMORY.md').checked&&$('dialog h2').textContent==='导出 Teams 包','no loss of in-progress export')
+ await click('生成单文件包');await until(()=>$('dialog h2').textContent.includes('保存'))
+ check($('dialog pre').textContent.includes('小镇制作组'),'group summary '+$('output').textContent)
+ await click('保存 .orcateam 文件');await settle()
+ const pack=JSON.parse(await saved.text())
+ check(pack.version===2&&pack.groups[0].members.join(',')==='0,1'&&!JSON.stringify(pack).includes('session-private'),'portable references')
+ await send(saved,$$('article')[1].querySelector('.line'));await until(()=>$('dialog h2').textContent==='安装 Teams 包')
+ check(!!$('.import-room')&&$('.import-room').textContent.includes('2 位'),'restore group preview')
+ const names=$$('input[placeholder="新成员名称"]')
+ names[0].value='新策划';names[1].value='新场景'
+ await ck('经验 · MEMORY.md');await ck('我已核对')
+ const originalCount=entries.length
+ await click('确认安装');await settle()
+ check(entries.length===originalCount&&$('output').textContent.includes('同名小组'),'preflight conflict before writes')
+ $('.import-room input[placeholder]').value='创作一组'
+ await click('确认安装');await until(()=>$('dialog h2').textContent==='已完成')
+ const group=entries.find(e=>e.group?.name==='创作一组')?.group
+ check(group?.members.length===2&&group.members.every(m=>entries.slice(originalCount).some(e=>e.bot?.id===m.botId)),'native group with fresh member ids '+$('output').textContent)
+ await click('完成');render()
+ check($$('article')[1].textContent.includes('创作一组'),'restored group project')
+ chat.remove()
  return count
 }
