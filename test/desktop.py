@@ -40,7 +40,7 @@ try{
  const url=BASE
  const app=await import(url+'App-B9wldr1J.js')
  const sb=await import(url+'SidebarBotsSection-DHg_jQ8c.js')
- if(!app.localTeamApi) throw Error('Missing bridge')
+ if(!app.localTeamApi?.teamHome||!app.localTeamApi.pack?.teamEncode) throw Error('Missing transfer bridge')
  const {oct:Tooltip,wFt:getReact,S:store}=await import(url+'client-CbSR-CuJ.js')
  const {Ft:Provider}=await import(url+'space-window-state-BllDpnEI.js')
  const {t:root}=await import(url+'react-renderer-root-DsgUlLav.js')
@@ -53,6 +53,15 @@ try{
  await new Promise(resolve=>setTimeout(resolve,900))
  const sh=node.querySelector('.ot-shell')?.shadowRoot
  if(!sh?.querySelector('article')||!sh.textContent.includes('Test workspace'))throw Error('Native project list not mounted')
+ sh.querySelector('button.pack-mode').click()
+ if(!sh.querySelector('.dropzone')||!sh.querySelector('dialog').open)throw Error('Package dialog absent')
+ sh.querySelector('.exit').click()
+ sh.querySelector('.more').click()
+ const create=[...sh.querySelectorAll('dialog button')].find(el=>el.textContent==='新建 Bot')
+ if(!create)throw Error('Creation action absent')
+ create.click()
+ if(sh.querySelectorAll('dialog select')[1]?.value!=='')throw Error('Inheritance not opt-in')
+ sh.querySelector('.exit').click()
  const b=sh.querySelector('button.folder')
  b.click()
  if(sh.querySelector('.workspace'))throw Error('Collapse failed')
@@ -68,7 +77,7 @@ try{
  await new Promise(resolve=>setTimeout(resolve,650))
  const image=badge.querySelector('img')
  if(!image?.complete||!image.naturalWidth)throw Error('Native ASAR mascot failed to load')
- document.title='PASS native ASAR, workspace, fold, expand, view switch, mascot'
+ document.title='PASS native ASAR, package dialog, opt-in, workspace, fold, expand, view switch, mascot'
 }catch(e){fail(e)}
 </script>"""
 def runner(tmp):

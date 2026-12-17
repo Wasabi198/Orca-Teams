@@ -9,7 +9,7 @@ SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
 import archive,notification_policy
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v018'
+APP = LOCAL / 'desktop-v020'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
@@ -42,8 +42,10 @@ def build():
   if a.count(signature)!=1: raise RuntimeError(signature)
  a+='\nimport {i as teamOpenTree} from "./worktree-activation-SmE15t-T.js";\n'
  a+='import {CSt as team_j,dc as team_d,uR as team_m,hR as team_r,pR as team_w,cPt as team_e,mPt as team_h} from "./client-CbSR-CuJ.js";\n'
- a+='export const localTeamApi=(()=>{\n'+module('bridge')+'\n'+module('skills')+"""
+ a+='export const localTeamApi=(()=>{\n'+module('bridge')+'\n'+module('skills')+'\n'+module('packs')+"""
  const api=makeBridge(()=>K.getState(),jLe,x6,jIe,A3,C3,method=>oc(E4('local'),method,method==='bots.list'?undefined:{}),Lm,teamOpenTree)
+ api.teamHome=teamHomePort((method,args)=>oc(E4("local"),method,args),team_h)
+ api.pack={teamEncode,teamDecode,teamInstall,teamIdentity,teamValidate}
  api.install=kitInstaller(()=>K.getState(),{join:team_j,dir:team_d,mkdir:team_m,read:team_r,write:team_w,missing:team_e,hash:team_h},()=>oc(E4("local"),"bots.list",undefined))
  return api
 })();\n"""
@@ -65,7 +67,7 @@ function useTeamAge({hostId,workspaceId,age,windowBadge}){
 """
  b+='\nimport {TeamAgeContext} from "./'+ROW+'";\n'
  b+='\nimport {localTeamApi} from "./'+MAIN+'";\n'
- b+='const renderTeams=(()=>{\n'+'\n'.join(module(n) for n in ['core','ages','panel','adapter'])
+ b+='const renderTeams=(()=>{const {teamEncode,teamDecode,teamInstall,teamIdentity,teamValidate}=localTeamApi.pack;\n'+'\n'.join(module(n) for n in ['core','ages','pack-panel','panel','adapter'])
  b+='\nreturn connect(Q,k,localTeamApi,'+json.dumps(source('panel.css'))+',{Avatar:ln,GroupFaces:Zr,layoutFaces:Xr,resolveMembers:zt,AgeContext:TeamAgeContext});})();\n'
  policy=notification_policy.transform(notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes()))
  for body in (a,b,row,policy.decode('utf8')):
@@ -99,7 +101,7 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v018.owned'
+ marker=LOCAL/'desktop-v020.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
  patched=notification_policy.update(source)
  rebuilt=archive.update(patched,packaged(files))

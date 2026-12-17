@@ -21,7 +21,7 @@ def sandbox_checks(base):
     # Both desktop paths contain empty placeholders. Intercept the launch in the copy.
     scripts = base / 'scripts'
     scripts.mkdir()
-    custom = base / '.local/desktop-v018/Orca.exe'
+    custom = base / '.local/desktop-v020/Orca.exe'
     official = base / 'stock/Programs/orca/Orca.exe'
     for exe in (custom, official):
         exe.parent.mkdir(parents=True)

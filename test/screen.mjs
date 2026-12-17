@@ -89,5 +89,79 @@ export async function scenario(css){
  await click('批量移入')
  check($('article').textContent.includes('制片'),'batch')
  check(!$('article').querySelector('input'),'no inputs')
+ // Test only in-memory fixtures. Nothing is sent to native chat sessions.
+ const homes=new Map()
+ const fixture=id=>{
+  const bot=entries.find(e=>e.bot?.id===id)?.bot
+  if(!homes.has(id)){
+   const values=new Map([['SOUL.md','岗位说明'],['MEMORY.md','可复用的经验']])
+   homes.set(id,{bot,values,read:async p=>values.get(p),memory:async()=>['MEMORY.md'],
+     archives:async()=>[],skills:async()=>['sample'],skill:async()=>({name:'sample',files:[{path:'SKILL.md',text:'# Example'}]}),
+     chats:async()=>[{chatId:'first',origin:'home',title:'第一段'}],chat:async()=>({title:'第一段',messages:[{role:'user',text:'公开例子'}]}),
+     write:async(p,text)=>values.set(p,text),exists:async p=>values.has(p),lookup:async()=>[]})
+  }
+  return homes.get(id)
+ }
+ local.teamHome=async id=>fixture(id)
+ const settle=async()=>{await new Promise(r=>setTimeout(r,40))}
+ const until=async ready=>{for(let i=0;i<30&&!ready();i++)await settle()}
+ const cb=text=>$$('dialog label.ck').find(l=>l.textContent.includes(text))?.querySelector('input')
+ const groupClick=async text=>{const g=$$('summary').find(el=>el.textContent.startsWith(text));if(!g)throw Error('Missing section '+text);g.click();await settle()}
+ const ck=async text=>{if(!cb(text))throw Error('Missing '+text);cb(text).click();await settle()}
+ const change=(sel,value)=>{sel.value=value;sel.dispatchEvent(new Event('change'))}
+ await click('管理 工作室');await click('新建 Bot')
+ const from=$$('dialog select').at(-1)
+ check(from.value===''&&from.selectedOptions[0].text==='无'&&!$('.pack-card'),'default no inheritance')
+ change(from,'r2');await settle()
+ check(!cb('职责').checked&&!$('.pack-entry textarea'),'nothing inherited by default')
+ await groupClick('经验');await ck('MEMORY.md')
+ check($('.packet-text').value==='可复用的经验','memory preview')
+ change(from,'');await settle()
+ check(!$('.pack-card')&&!$('.packet-text'),'reset selection')
+ change(from,'r2');await settle()
+ await groupClick('技能');await ck('sample')
+ await ck('我已核对')
+ $('dialog section>label input').value='读者'
+ await click('创建 Bot');await settle()
+ const made=entries.find(e=>e.bot?.name==='读者')?.bot
+ check(made&&made.projectId==='p2'&&fixture(made.id).values.get('skills/sample/SKILL.md')==='# Example','create and skill only '+$('output').textContent)
+ check(fixture(made.id).values.get('SOUL.md')==='岗位说明'&&events.at(-1).takingOver===true,'no kickoff')
+ await click('完成');render()
+ check($$('article')[2].textContent.includes('读者'),'render in target')
+ await click('管理 读者');await click('复制 Bot');await settle()
+ check($$('dialog select').at(-1).value===made.id&&cb('职责').checked,'right-click preset')
+ await click('关闭')
+ await click('管理 读者');await click('导出单文件包');await settle()
+ await groupClick('聊天记录');await ck('主聊天')
+ await click('生成单文件包');await until(()=>$('dialog h2').textContent.includes('保存'))
+ check($('dialog h2').textContent.includes('保存')&&$('dialog pre').textContent.includes('1 段聊天'),'assembled '+$('output').textContent)
+ let saved
+ window.showSaveFilePicker=async()=>({name:'demo.orcateam',getFile:async()=>saved,createWritable:async()=>({write:async v=>{saved=new File([v],'demo.orcateam')},close:async()=>{}})})
+ await click('保存 .orcateam 文件');await settle()
+ check(saved?.size>0&&!$('dialog').open,'single package saved')
+ const send=async (file,el)=>{
+  const transfer=new DataTransfer();transfer.items.add(file)
+  el.dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer:transfer,cancelable:true}))
+  await settle()
+ }
+ await send(saved,$$('article')[1].querySelector('.line'));await until(()=>$('dialog h2').textContent==='安装 Teams 包')
+ check($('dialog h2').textContent==='安装 Teams 包'&&$$('dialog select')[1].value==='p1','drop into project')
+ check(!cb('存档').checked,'chat opt in')
+ await ck('存档')
+ $('input[placeholder="新成员名称"]').value='副本'
+ await ck('我已核对')
+ await click('确认安装');await until(()=>$('dialog h2').textContent==='已完成')
+ const clone=entries.find(e=>e.bot?.name==='副本')?.bot
+ check(clone&&clone.projectId==='p1'&&[...fixture(clone.id).values.keys()].some(k=>k.startsWith('team-archives/')),'archive install '+$('output').textContent)
+ await click('完成');render()
+ await click('Teams 包')
+ const file=$('input[type=file]'),transfer=new DataTransfer();transfer.items.add(saved)
+ file.files=transfer.files;file.dispatchEvent(new Event('change'));await until(()=>$('dialog h2').textContent==='安装 Teams 包')
+ check($('dialog h2').textContent==='安装 Teams 包','file chooser')
+ await click('关闭')
+ const n=entries.length
+ await send(new File(['invalid'],'invalid.orcateam'),$('main'))
+ await until(()=>$('aside').textContent.includes('损坏'))
+ check(entries.length===n&&$('aside').textContent.includes('损坏'),'bad package blocked '+$('aside').textContent)
  return count
 }

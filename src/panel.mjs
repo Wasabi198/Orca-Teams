@@ -1,5 +1,6 @@
 import {TEAM_KEY, director, COMMON, LOOSE, sid, loadState, catalog, locate, assign, orderBefore, groups, rolesFromText, digest, provision, payload} from './core.mjs'
 
+import {teamPanel} from './pack-panel.mjs'
 export function mount(root, host, css, storage=localStorage,showFaces=null,ages=null){
  const sh=root.shadowRoot||root.attachShadow({mode:'open'})
  const el=(tag,cl='',text='')=>{const e=document.createElement(tag);e.className=cl;e.textContent=text;return e}
@@ -23,7 +24,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  function close(){if(!locked)modal.close()}
  function dialog(name){
    if(locked)return false
-   title.textContent=name;msg.textContent='';content.replaceChildren()
+   modal.scrollTop=0;modal.classList.remove('wide');title.textContent=name;msg.textContent='';content.replaceChildren()
    if(!modal.open)modal.showModal()
    return true
  }
@@ -46,9 +47,19 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  }
  const rows=()=>groups(data,t)
  const member=key=>data.members.find(x=>x.key===key)
+ const packs=teamPanel({host,el,btn,add,tip,action,field,select,modal,msg,call,close,exclusive,notify,rows,members:()=>data.members,
+   dialog:name=>{if(!dialog(name))return false;modal.classList.add('wide');return true},
+   place:(id,p)=>{const next=assign(t,{key:sid('bot','local',id)},p.key)
+    save({...next,collapsed:{...next.collapsed,[p.key]:false}})}
+ })
  function move(x){
    dialog(x.name+' · 管理归属')
    add(tip('分类只调整显示。共享保留同一份聊天和记忆。只在选中项目工作，请用模板创建专属成员。'))
+   if(x.kind==='bot'&&x.host==='local'){
+    const p=rows().find(y=>y.id===x.raw.projectId)
+    add(action('复制 Bot',()=>packs.create(p,x)),btn('导出单文件包','导出单文件包',()=>packs.exportBots(x),'opt'),
+        btn('查看聊天存档','查看聊天存档',()=>packs.archives(x),'opt'))
+   }
    const options=rows().filter(p=>p.key!==LOOSE)
    const selected=locate(x,t)
    const checks=options.map(p=>{
@@ -84,6 +95,9 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  }
  function settings(p){
    dialog(p.name+' · 项目管理')
+   if(p.host==='local'&&p.sources.some(x=>x.host==='local')){
+    add(action('新建 Bot',()=>packs.create(p)),btn('导入或导出 Teams 包','导入或导出 Teams 包',()=>packs.packages(p),'opt'))
+   }
    const candidates=data.members.filter(x=>!(locate(x,t).includes(p.key))).map(x=>[x.key,x.name+' · '+x.host+' · '+x.id.slice(-5)])
    if(candidates.length){
      add(btn('批量归类已有团队','批量归类已有团队',()=>batch(p),'opt'))
@@ -213,7 +227,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
        line.append(btn('···','管理 '+p.name,()=>settings(p),'more'))
        drag(head,p,p)
      }
-     drop(line,p);box.append(line)
+     drop(line,p);if(p.id)packs.drag(line,p);box.append(line)
      if(!p.folded){
        for(const x of p.items){
          const row=el('div','line entry'+(x.key===active?' current':''))
@@ -254,12 +268,14 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
    toggle.textContent=native?'项目视图':'原生';root.closest('[data-sidebar-bots-split]')?.toggleAttribute('data-teams',!native)
  }
  const toggle=btn('原生','切换侧栏视图',switchMode,'mode')
- header.append(el('strong','','项目与团队'),toggle,btn('＋','添加 Orca 项目',()=>host.addProject(),'plus'))
+ header.append(el('strong','','项目与团队'),btn('包','Teams 包',()=>packs.packages(),'pack-mode'),toggle,btn('＋','添加 Orca 项目',()=>host.addProject(),'plus'))
  const dismiss=btn('×','关闭',close,'exit')
  modal.append(dismiss,title,content,msg)
+ modal.onclose=()=>{if(!modal.open){content.replaceChildren();msg.textContent=''}}
+ packs.drag(body)
  modal.oncancel=e=>{if(locked)e.preventDefault()}
  find.oninput=paint
- foot.textContent='拖动归类 · Ctrl 拖动共享'
+ foot.textContent='拖动归类 · Ctrl 共享 · 拖入 Teams 包'
  sh.replaceChildren(style,header,find,body,notice,foot,modal)
  const split=root.closest('[data-sidebar-bots-split]')
  const reload=e=>{if(e.key===TEAM_KEY){t=loadState(storage.getItem(TEAM_KEY));paint()}}
