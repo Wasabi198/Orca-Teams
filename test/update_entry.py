@@ -29,7 +29,7 @@ app.whenReady().then(async()=>{
     orcaTeamsUpdate.start({getEffectiveAutomaticUpdateMode:()=>'off'})
     await Gv()
     const mode=orcaTeamsUpdate.status()
-    if(!seen.includes('Teams   0.2.2')||seen.includes('ENOENT'))return finish('FAIL '+seen)
+    if(!seen.includes('Teams   0.2.3')||seen.includes('ENOENT'))return finish('FAIL '+seen)
     finish('PASS '+mode+' '+seen)
 }).catch(()=>finish('FAIL rejected'))
 """

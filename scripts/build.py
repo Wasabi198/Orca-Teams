@@ -9,8 +9,11 @@ SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
 import archive,notification_policy
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v022'
+APP = LOCAL / 'desktop-v023'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
+BACKUP=LOCAL/'official-update-1.4.318/previous-1.4.310'
+if BACKUP.is_dir() and BACKUP.resolve()==BACKUP and hashlib.sha256((BACKUP/'resources/app.asar').read_bytes()).hexdigest()=='8f5bb4ba2229bc9bfa3eebf0443fe58a674c4c1e7f14a1be16b30bac1c792d67':
+ ORIGINAL=BACKUP
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
 SIDE = 'SidebarBotsSection-DHg_jQ8c.js'
@@ -42,10 +45,11 @@ def build():
   if a.count(signature)!=1: raise RuntimeError(signature)
  a+='\nimport {i as teamOpenTree} from "./worktree-activation-SmE15t-T.js";\n'
  a+='import {CSt as team_j,dc as team_d,uR as team_m,hR as team_r,pR as team_w,cPt as team_e,mPt as team_h} from "./client-CbSR-CuJ.js";\n'
- a+='export const localTeamApi=(()=>{\n'+module('bridge')+'\n'+module('skills')+'\n'+module('packs')+'\n'+module('package-drop')+"""
+ a+='export const localTeamApi=(()=>{\n'+module('bridge')+'\n'+module('skills')+'\n'+module('packs')+'\n'+module('package-drop')+'\n'+module('chime')+"""
  const api=makeBridge(()=>K.getState(),jLe,x6,jIe,A3,C3,method=>oc(E4('local'),method,method==='bots.list'?undefined:{}),Lm,teamOpenTree)
  api.teamHome=teamHomePort((method,args)=>oc(E4("local"),method,args),team_h)
  api.drops=teamWindowDrops(window,async files=>(await import("./"""+SIDE+"""")).openTeamsPackage(files))
+ api.chime=createChime(window.api?.teamsChime)
  api.pack={teamEncode,teamRead,teamGroups,teamInstall,teamIdentity,teamValidate}
  api.install=kitInstaller(()=>K.getState(),{join:team_j,dir:team_d,mkdir:team_m,read:team_r,write:team_w,missing:team_e,hash:team_h},()=>oc(E4("local"),"bots.list",undefined))
  return api
@@ -92,7 +96,8 @@ function useTeamAge({hostId,workspaceId,age,windowBadge}){
 export const openTeamsPackage=files=>renderTeams.drop(files);
 '''
  policy=notification_policy.transform(notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes()))
- for body in (a,b,row,policy.decode('utf8')):
+ preload=notification_policy.preload(notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes(),notification_policy.PRELOAD))
+ for body in (a,b,row,policy.decode('utf8'),preload.decode('utf8')):
   subprocess.run(['node','--input-type=module','--check'],input=body.encode(),check=True,creationflags=subprocess.CREATE_NO_WINDOW)
  return {MAIN:a.encode(),SIDE:b.encode(),ROW:row.encode()}
 def ensure_local():
@@ -106,6 +111,8 @@ def verify_install(folder=APP):
  archive.verify(data,packaged(modules))
  original=notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes())
  if notification_policy.extract(data)!=notification_policy.transform(original):raise RuntimeError('Notification gate mismatch')
+ orig=notification_policy.extract((ORIGINAL/'resources/app.asar').read_bytes(),notification_policy.PRELOAD)
+ if notification_policy.extract(data,notification_policy.PRELOAD)!=notification_policy.preload(orig):raise RuntimeError('Chime bridge mismatch')
  return modules
 def stage_static(src,dst):
  # The older independent desktop and this one only share unmodified static files.
@@ -123,7 +130,7 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v022.owned'
+ marker=LOCAL/'desktop-v023.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
  patched=notification_policy.update(source)
  rebuilt=archive.update(patched,packaged(files))

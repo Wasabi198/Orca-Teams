@@ -5,7 +5,7 @@ import concurrent.futures, hashlib, io, json, os, re, shutil, struct, subprocess
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / '.local'
 STATE = LOCAL / 'update-state.json'
-BASE = '0.2.2'
+BASE = '0.2.3'
 REMOTE = 'https://github.com/Wasabi198/Orca-Teams.git'
 API = 'https://api.github.com/repos/stablyai/orca/releases/latest'
 VER = r'(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
@@ -20,7 +20,7 @@ def version(v):
 
 def slot(v):
     require(version(v)>=version(BASE))
-    p = LOCAL/'desktop-v022' if v==BASE else LOCAL/'versions'/v/'desktop'
+    p = LOCAL/'desktop-v023' if v==BASE else LOCAL/'versions'/v/'desktop'
     require(p.resolve()==p and LOCAL.resolve()==LOCAL)
     return p
 
@@ -109,6 +109,17 @@ def installed():
         version(ver)
         return ver
 
+def saved_core(core):
+    # A local pre-upgrade snapshot is usable only for this pinned adapter.
+    if core!='1.4.310':return None
+    path=ROOT/'.local/official-update-1.4.318/previous-1.4.310'
+    src=path/'resources/app.asar'
+    if src.is_file() and src.resolve()==src:
+        with src.open('rb') as f:
+            if hashlib.file_digest(f,'sha256').hexdigest()=='8f5bb4ba2229bc9bfa3eebf0443fe58a674c4c1e7f14a1be16b30bac1c792d67':
+                return path
+    return None
+
 def tags():
     raw=git('ls-remote','--refs','--tags',REMOTE,'v*-preview',timeout=15).decode()
     return {v:oid for oid,v in re.findall(r'^([a-f0-9]{40})\s+refs/tags/v('+VER+r')-preview$',raw,re.M)}
@@ -177,14 +188,15 @@ def check(v):
     bundle=safe(lambda:release(latest,refs[latest]))
     if not bundle:return dict(result,mode='unverified')
     core,_=bundle
-    return dict(result,mode='available' if core==result['installed'] else 'incompatible',core=core,oid=refs[latest])
+    return dict(result,mode='available' if core==result['installed'] or saved_core(core) else 'incompatible',core=core,oid=refs[latest])
 
 def install(v,target,oid):
     require(version(target)>version(v))
     d=read()
     require(d['active']==v and d['phase'] in ('stable','reverted') and valid(v))
     core,files=release(target,oid)
-    require(installed()==core)
+    backup=saved_core(core)
+    require(backup or installed()==core)
     dest=slot(target).parent
     require(shutil.disk_usage(LOCAL).free>1500*1024**2)
     dest.parent.mkdir(exist_ok=True)
@@ -196,13 +208,14 @@ def install(v,target,oid):
             file.write_bytes(body)
         # Run only the signed adapter. Do not install launchers or execute repository hooks.
         run="""import build, pathlib, hashlib, json, sys
+if sys.argv[3]:build.ORIGINAL=pathlib.Path(sys.argv[3])
 build.APP=build.ROOT/'desktop'
 build.assemble()
 build.verify_install(build.APP)
 names=['Orca.exe','resources/app.asar']+[(build.RENDER/n).as_posix() for n in (build.MAIN,build.ROW,build.SIDE)]
 digests={n:hashlib.sha256((build.APP/n).read_bytes()).hexdigest() for n in names}
 (build.ROOT/'verified.json').write_text(json.dumps(dict(version=sys.argv[1],oid=sys.argv[2],files=digests)))"""
-        cmd([sys.executable,'-B','-c',run,target,oid],folder/'scripts',180)
+        cmd([sys.executable,'-B','-c',run,target,oid,str(backup or '')],folder/'scripts',180)
         if dest.exists():
             require(json.loads((dest/'verified.json').read_bytes())==json.loads((folder/'verified.json').read_bytes()))
         else:

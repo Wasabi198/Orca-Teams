@@ -42,3 +42,11 @@ dialog.wide>section{padding-bottom:4px}
 .pack-list{grid-template-columns:minmax(0,1fr)}
 .pack-group strong{overflow-wrap:anywhere}
 footer .team-update{float:right;color:var(--accent);font-size:12px;line-height:inherit;padding:0 2px}
+footer .team-chime{padding:0 2px;font-size:12px;color:var(--mut);line-height:inherit}
+footer .team-chime:hover{color:var(--accent)}
+.sound-level{display:grid;grid-template-columns:auto 1fr 4ch;gap:12px;align-items:center;margin:18px 0}
+.sound-level input{accent-color:var(--accent);padding:0;margin:0;width:100%;cursor:pointer}
+.sound-level span{text-align:right;font-variant-numeric:tabular-nums}
+.sound-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sound-actions .opt{border:1px solid var(--edge);justify-content:center}
+dialog [hidden]{display:none!important}

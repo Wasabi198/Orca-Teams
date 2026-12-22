@@ -6,6 +6,7 @@ import build,notification_policy as policy
 
 fixture="""
 const assert=require('node:assert/strict')
+const orcaTeamsUpdate={mainWindow:()=>null}
 const T={Ku:x=>x.enabled,Vu:()=>true,Uu:()=>({title:'probe',body:'probe'})},s={}
 function probe(mode,platform,enabled,read,expected){
  process.env.ORCA_TEAMS_TOAST_MODE=mode
@@ -29,7 +30,18 @@ probe('unknown','win32',true,false,true)
 probe('system','win32',false,false,false)
 probe('inbox','win32',true,true,false)
 probe('inbox','linux',true,false,true)
-console.log('PASS 6 policy cases: blocked, allowed, unknown, muted, read, non-Windows')
+process.env.ORCA_TEAMS_TOAST_MODE='inbox'
+const calls=[]
+const window={isFocused:()=>true,webContents:{isDestroyed:()=>false,isCrashed:()=>false,send:(...args)=>calls.push(args)}}
+const ch=es({platform:'win32',now:()=>1,readNotificationSettings:()=>({enabled:true,mutedNotificationSourceIds:['quiet'],suppressWhenFocused:true}),
+ findActiveWindow:()=>window,isWindowVisible:()=>true,wasRead:c=>c.read})
+const sample={source:'agent-task-complete',agentState:'done',worktreeId:'folder:foo',notificationId:'evt'}
+for(const patch of [{isActiveWorktree:true},{read:true},{notificationSourceId:'quiet'},{agentState:'blocked'},{agentTurnOutcome:'failure'}])ch.dispatch({...sample,...patch})
+assert.equal(calls.length,0)
+ch.dispatch(sample)
+ch.dispatch(sample)
+assert.deepEqual(calls,[['orca-teams:complete',['folder:foo']]])
+console.log('PASS dispatch policy, focus, muted source, completed cue, duplicate, failed and blocked')
 """
 if __name__=='__main__':
     original=policy.extract((build.ORIGINAL/'resources/app.asar').read_bytes())

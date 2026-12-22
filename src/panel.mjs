@@ -46,6 +46,54 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
    add(action('保存',()=>{save({...t,aliases:{...t.aliases,[p.key]:input.value.trim()}});close()}))
  }
  const rows=()=>groups(data,t)
+ function soundOptions(){
+   if(!dialog('任务完成提示音'))return
+   const audio=host.chime,draft=audio.prefs()
+   const on=el('label','ck','成功完成任务时播放'),enabled=el('input')
+   enabled.type='checkbox';enabled.checked=draft.enabled;on.prepend(enabled)
+   add(on,tip('只在本机播放。沿用 Orca 的通知来源、专注和静音规则，不需要打开 Windows 通知。'))
+   const items=[['bubble','清透气泡'],['soft','柔和水滴'],['pair','双气泡']]
+   if(draft.clip)items.push(['custom',draft.label||'我的声音'])
+   const kind=select('声音',items,draft.kind)
+   const upload=el('input')
+   upload.type='file';upload.accept='.wav,.mp3,.ogg,.m4a';upload.hidden=true
+   const pick=btn('选择本机音频','上传本机音频，最长 4 秒，最大 1 MB',()=>upload.click(),'opt')
+   const clear=btn('移除自定义音频','保存后移除本机副本',()=>{
+     kind.querySelector('option[value="custom"]')?.remove()
+     kind.value='bubble';draft.clip='';draft.label='';clear.hidden=true
+   },'opt')
+   clear.hidden=!draft.clip
+   add(upload,pick,clear,tip('支持 WAV、MP3、OGG、M4A，最长 4 秒，最大 1 MB。'))
+   const level=el('label','sound-level'),volume=el('input'),value=el('span')
+   volume.type='range';volume.min=0;volume.max=100;volume.value=draft.volume
+   volume.setAttribute('aria-label','提示音音量')
+   volume.oninput=()=>value.textContent=volume.value+'%'
+   volume.oninput()
+   level.append('音量',volume,value)
+   const read=()=>({enabled:enabled.checked,kind:kind.value,volume:Number(volume.value),clip:draft.clip,label:draft.label})
+   const preview=btn('试听','试听提示音',async()=>{
+     if(!Number(volume.value))return notify('音量为零，请先调高音量。')
+     await audio.play(read())
+   },'opt')
+   const apply=action('保存',()=>{audio.save(read());close();notify('提示音设置已保存')})
+   const line=el('div','sound-actions');line.append(preview,apply)
+   add(level,line)
+   modal.addEventListener('close',()=>audio.stop(),{once:true})
+   upload.onchange=call(async()=>{
+     const file=upload.files[0]
+     if(!file)return
+     upload.value=''
+     apply.disabled=preview.disabled=pick.disabled=true
+     try{
+       const imported=await audio.importClip(file)
+       if(!kind.isConnected)return
+       Object.assign(draft,imported)
+       kind.querySelector('option[value="custom"]')?.remove()
+       kind.add(new Option(draft.label,'custom'));kind.value='custom'
+       clear.hidden=false;msg.textContent=''
+     }finally{apply.disabled=preview.disabled=pick.disabled=false}
+   })
+ }
  const member=key=>data.members.find(x=>x.key===key)
  const packs=teamPanel({host,el,btn,add,tip,action,field,select,modal,msg,call,close,exclusive,notify,rows,members:()=>data.members,
    dialog:name=>{if(!dialog(name))return false;modal.classList.add('wide');return true},
@@ -54,6 +102,15 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  })
  function move(x){
    dialog(x.name+' · 管理归属')
+   if(host.chime&&x.raw.folderWorkspaceId){
+     const key='folder:'+x.raw.folderWorkspaceId
+     const status=host.chime.prefs().muted.includes(key)
+     add(btn(status?'恢复完成提示音':'静音此成员的完成提示音','只影响这个工作区的气泡音',()=>{
+       const muted=new Set(host.chime.prefs().muted)
+       if(status)muted.delete(key);else muted.add(key)
+       host.chime.save({muted:[...muted]});close();notify(status?'已恢复提示音':'已静音')
+     },'opt'))
+   }
    add(tip('分类只调整显示。共享保留同一份聊天和记忆。只在选中项目工作，请用模板创建专属成员。'))
    if(x.kind==='bot'&&x.host==='local'){
     const p=rows().find(y=>y.id===x.raw.projectId)
@@ -277,7 +334,8 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  const unbind=host.drops?.register({root,modal,open:packs.receive})
  modal.oncancel=e=>{if(locked)e.preventDefault()}
  find.oninput=paint
- foot.textContent='拖动归类 · Ctrl 共享'
+ if(host.chime)foot.append(btn('提示音','任务完成提示音',soundOptions,'team-chime'))
+ else foot.textContent='拖动归类 · Ctrl 共享'
  let updateTimer
  if(window.api?.updater?.check){
    const updates=window.api.updater

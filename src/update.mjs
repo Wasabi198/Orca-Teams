@@ -85,5 +85,5 @@ export function teamUpdater({electron, child, path, env, core, version}) {
     timer.unref()
     app.once('before-quit',()=>clearTimeout(timer))
   }
-  return {start,check,status:()=>busy?'busy':last?.mode}
+  return {start,check,status:()=>busy?'busy':last?.mode,mainWindow:()=>policy?.getMainWindow?.()}
 }
