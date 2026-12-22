@@ -2,6 +2,8 @@
 
 0.2.2 预览版，按项目组织 Bot 的 Windows 桌面定制版，当前适配 Orca 1.4.310。每个项目可展开群聊、成员和工作区。在同一侧栏里可以管理共享成员、套用岗位模板，并把需求交给指定秘书。
 
+这是独立维护的社区项目，采用 [MIT 许可证](LICENSE)。仓库提供定制源码、组装脚本和测试。首次使用请先安装 [Orca 1.4.310](https://github.com/stablyai/orca/releases/tag/v1.4.310)，再按[从源码生成](#从源码生成)在本机生成启动器。源码压缩包不含官方客户端、个人 Bot、团队资料或签名私钥。
+
 ## 检查更新
 
 点击项目侧栏底部的「检查更新」，或在客户端设置中检查更新。可分别看到 Teams、当前内核、本机官方安装和 GitHub 官方稳定版。自动检查沿用客户端的开关，开启后在启动约 45 秒及随后每 12 小时查询一次，不会自动安装。
@@ -86,6 +88,6 @@ python -B test/desktop.py
 
 ## Git 同步
 
-仓库只跟踪定制代码、脚本、测试和说明。已安装的版本、团队数据、运行目录和本地预览均留在本机。仅针对本仓库的 main，提交完成后由 [.githooks/post-commit](.githooks/post-commit) 立即正常推送到指定私有仓库。网络或身份验证失败会保留本地提交。检查 `git status -sb`，必要时执行 `git push origin main`。没有文件监控或后台定时器。新克隆需审阅后运行 `git config --local core.hooksPath .githooks` 启用。
+已安装的版本、团队数据、运行目录和本地预览均留在本机。维护者可选用 [.githooks/post-commit](.githooks/post-commit) 在 main 提交后同步到本项目的 GitHub 仓库。新克隆默认不启用此钩子，普通用户无需配置。公开提交前请检查暂存区，避免提交本机配置、密钥和团队资料。
 
 [验证范围及维护说明](docs/verification.md) · [上游 Orca](https://github.com/stablyai/orca) · [上游许可](https://github.com/stablyai/orca/blob/main/LICENSE)
