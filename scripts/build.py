@@ -9,7 +9,7 @@ SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
 import archive,notification_policy
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v021'
+APP = LOCAL / 'desktop-v022'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 RENDER = Path('resources/app.asar.unpacked/out/renderer/assets')
 MAIN = 'App-B9wldr1J.js'
@@ -123,7 +123,7 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v021.owned'
+ marker=LOCAL/'desktop-v022.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
  patched=notification_policy.update(source)
  rebuilt=archive.update(patched,packaged(files))
@@ -152,7 +152,7 @@ def assemble():
   with tmp.open('xb') as file:file.write(body)
   tmp.replace(dst)
   if dst.read_bytes()!=body:raise RuntimeError('Write failed')
- if verify_install()!=files:raise RuntimeError('Post-build verification failed')
+ if verify_install(APP)!=files:raise RuntimeError('Post-build verification failed')
  checked_assets()
  print('Orca Teams |',version(),'| local desktop ready')
 if __name__=='__main__':

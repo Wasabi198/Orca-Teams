@@ -277,7 +277,25 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  const unbind=host.drops?.register({root,modal,open:packs.receive})
  modal.oncancel=e=>{if(locked)e.preventDefault()}
  find.oninput=paint
- foot.textContent='拖动归类 · Ctrl 共享 · 拖入 Teams 包'
+ foot.textContent='拖动归类 · Ctrl 共享'
+ let updateTimer
+ if(window.api?.updater?.check){
+   const updates=window.api.updater
+   const refresh=async()=>{
+     try{
+       const status=(await updates.getStatus())?.teamsUpdate
+       update.textContent=({available:'有新版本',restart:'待重启',busy:'检查中…',incompatible:'待适配',unverified:'验证失败'})[status]||'检查更新'
+       update.disabled=status==='busy'
+     }catch{}
+   }
+   const update=btn('检查更新','Teams 与 Orca 版本管理',async()=>{
+     update.disabled=true;update.textContent='检查中…'
+     try{await updates.check()}finally{update.disabled=false;update.textContent='检查更新';refresh()}
+   },'team-update')
+   foot.append(update)
+   refresh()
+   updateTimer=setInterval(refresh,30000)
+ }
  sh.replaceChildren(style,header,find,body,notice,foot,modal)
  const split=root.closest('[data-sidebar-bots-split]')
  const reload=e=>{if(e.key===TEAM_KEY){t=loadState(storage.getItem(TEAM_KEY));paint()}}
@@ -285,5 +303,5 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  return {openPackage:packs.receive,modal,render(s,entries,facts,current){
    data=catalog(s,entries,facts);active=current;paint()
    if(!native)split?.setAttribute('data-teams','')
- },dispose(){unbind?.();ages?.bind([]);split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
+ },dispose(){clearInterval(updateTimer);unbind?.();ages?.bind([]);split?.removeAttribute('data-teams');window.removeEventListener('storage',reload);sh.replaceChildren()}}
 }

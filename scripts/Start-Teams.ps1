@@ -2,7 +2,19 @@ param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
 if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
-$desktop=Join-Path $Base '.local\desktop-v021'
+$desktop=Join-Path $Base '.local\desktop-v022'
+$stock=$env:LOCALAPPDATA
+$state=Join-Path $Base '.local\update-state.json'
+$python=(Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1).Source
+function Resolve-TeamsDesktop([string]$Action) {
+    $hex=& $python -I -B (Join-Path $PSScriptRoot 'teams_update.py') $Action
+    if ($LASTEXITCODE -ne 0 -or $hex -notmatch '^(?:[a-f0-9]{2})+$') {throw 'Version check failed'}
+    $bytes=for($i=0;$i -lt $hex.Length;$i+=2){[Convert]::ToByte($hex.Substring($i,2),16)}
+    [Text.Encoding]::UTF8.GetString([byte[]]$bytes)
+}
+if (-not $Isolated -and -not $Official -and $python -and [IO.File]::Exists($state)) {
+    $desktop=Resolve-TeamsDesktop 'view'
+}
 $mode='custom'
 if ($Official) {
     $desktop=Join-Path $env:LOCALAPPDATA 'Programs\orca'
@@ -43,6 +55,12 @@ if (-not $Isolated) {
 }
 $previous=@((Join-Path $Base '.local\desktop-v020\Orca.exe'),(Join-Path $Base '.local\desktop-v018\Orca.exe'),(Join-Path $Base '.local\desktop\Orca.exe'),(Join-Path $Base '.local\desktop-v012\Orca.exe'),(Join-Path $Base '.local\desktop-v015\Orca.exe'),(Join-Path $Base '.local\desktop-v016\Orca.exe'))
 . (Join-Path $PSScriptRoot 'Codex-Path.ps1')
+$previous+=Join-Path $Base '.local\desktop-v021\Orca.exe'
+if ($python -and -not $Official -and -not $Isolated) {
+    $profileEnv.ORCA_TEAMS_ROOT=$Base
+    $profileEnv.ORCA_TEAMS_STOCK=$stock
+    $profileEnv.ORCA_TEAMS_PYTHON=$python
+}
 $cli=Set-OrcaTeamsChildPath $desktop
 if (-not $Official) {$profileEnv.ORCA_TEAMS_TOAST_MODE=Get-OrcaTeamsToastMode}
 if ($Check) {
@@ -78,6 +96,11 @@ try {
         exit $block
     }
     if ($Check) {Write-Output 'OK | executable found | no window launched';return}
+    if ($profileEnv.ORCA_TEAMS_ROOT -and [IO.File]::Exists($state)) {
+        $selected=Resolve-TeamsDesktop 'launch'
+        if ($selected -ne $desktop) {throw 'Version changed during launch'}
+        $profileEnv.ORCA_TEAMS_TRIAL='1'
+    }
     if ($Isolated) {
         foreach ($path in $profileEnv.Values) {[IO.Directory]::CreateDirectory($path)|Out-Null}
     }
