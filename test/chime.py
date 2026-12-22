@@ -7,7 +7,7 @@ def test():
     build.verify_install()
     data=(build.APP/'resources/app.asar').read_bytes()
     preload=policy.extract(data,policy.PRELOAD).decode()
-    fragment=preload.split('updater:Pf,',1)[1].split('docPreview:',1)[0]
+    fragment=preload.split('updater:ra,',1)[1].split('docPreview:',1)[0]
     assert fragment.startswith('teamsChime:')
     desktop.MAIN=desktop.MAIN.replace('webPreferences:{','webPreferences:{preload:path.join(root,"fixture-preload.js"),').replace(
       "win.webContents.setAudioMuted(true)", """win.webContents.setAudioMuted(true)

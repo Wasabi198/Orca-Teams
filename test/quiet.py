@@ -43,7 +43,7 @@ def check():
         scripts.mkdir()
         for file in ('Codex-Path.ps1','Desktop-Guard.ps1'):
             shutil.copyfile(ROOT/'scripts'/file,scripts/file)
-        launch=(ROOT/'scripts/Start-Teams.ps1').read_text(encoding='ascii')
+        launch=(ROOT/'scripts/Start-Teams.ps1').read_text(encoding='ascii').replace('OrcaTeamsDesktopHandoff','OrcaTeamsQuietTest'+str(os.getpid()))
         # Avoid inspecting user processes, running the real CLI or presenting a dialog.
         launch=launch.replace("$ErrorActionPreference='Stop'", """$ErrorActionPreference='Stop'
 function Get-CimInstance {return @()}
@@ -58,12 +58,12 @@ function Get-AppxPackage {return @()}
         env=dict(os.environ,TEMP=tmp,TMP=tmp,LOCALAPPDATA=str(base/'stock'),ORCA_PAIRING_CODE='fake')
         sp.run([str(CSC),'/nologo','/target:exe','/out:Probe.exe','Probe.cs'],cwd=tmp,env=env,check=True,creationflags=sp.CREATE_NO_WINDOW)
         local=base/'.local'
-        exe=local/'desktop-v024/Orca.exe'
+        exe=local/'desktop-v025/Orca.exe'
         exe.parent.mkdir(parents=True)
         shutil.copyfile(base/'Probe.exe',exe)
         profile=base/'资料 & data'
-        def run(expected,**extra):
-            rc=sp.run([str(base/NAME)],cwd=base,env=dict(env,**extra),timeout=42).returncode
+        def run(expected,*args,**extra):
+            rc=sp.run([str(base/NAME),*args],cwd=base,env=dict(env,**extra),timeout=42).returncode
             assert rc==expected,(rc,expected, [p.read_text() for p in (local/'logs').glob('*.log')])
         run(35)
         assert (base/'error').read_text()=='35'
@@ -74,6 +74,11 @@ function Get-AppxPackage {return @()}
         logs=(local/'logs/custom.log').read_text()
         assert 'private-sample' not in logs and str(base) not in logs
         assert 'exit-0' in logs and logs.count('image-profile-warning')==1 and 'notification-blocked' in logs
+        stock=base/'stock/Programs/orca/Orca.exe'
+        stock.parent.mkdir(parents=True)
+        shutil.copyfile(base/'Probe.exe',stock)
+        run(0,'--official',EXPECT_MODE='official',EXPECT=str(profile/'profile'))
+        run(0,'--official','--check')
         run(37,EXPECT=str(profile/'profile'),EARLY_CRASH='1')
         assert (base/'error').read_text()=='37'
         print('PASS GUI subsystem, no attached console, single Teams entry, filtered output, missing profile, early exit')
@@ -87,8 +92,8 @@ function Get-AppxPackage {return @()}
             (fixture/'data').mkdir()
             assets=(build.APP/build.RENDER).as_uri()+'/'
             (fixture/'fixture.html').write_text(desktop.PAGE.replace('BASE',json.dumps(assets)),encoding='utf8')
-            assert "desktop-v024" in launch
-            (scripts/'Start-Teams.ps1').write_text(launch.replace('desktop-v024','electron-check'),encoding='ascii')
+            assert "desktop-v025" in launch
+            (scripts/'Start-Teams.ps1').write_text(launch.replace('desktop-v025','electron-check'),encoding='ascii')
             for key in list(env):
                 if key.startswith(('ORCA_', 'ELECTRON_')):del env[key]
             env.update(USERPROFILE=tmp,HOME=tmp,APPDATA=tmp)

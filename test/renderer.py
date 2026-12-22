@@ -14,7 +14,7 @@ window.addEventListener('error',e=>fail(e.error||e.message))
 try {
  const sb=await import("./SIDEBAR")
  const app=await import("./MAIN")
- const {t:root}=await import("./react-renderer-root-DsgUlLav.js")
+ const {t:root}=await import("./react-renderer-root-BEzFyiTP.js")
  if(!app.localTeamApi?.open)throw Error("No host bridge")
  const {React,store,render}=sb.orcaTeamsCheck
  const entry=(name,id,projectId)=>({kind:'bot',bot:{name,id,hostId:'local',projectId,folderWorkspaceId:id},home:{id}})
@@ -28,11 +28,11 @@ try {
  store.setState({projects,repos,worktreesByRepo:{src0:[{id:'w0',displayName:'小镇主工作区'}]},folderWorkspaces:[],projectHostSetups:[]})
  const node=document.querySelector('#teams')
  const view=root(node)
- const {oct:Tooltip}=await import("./client-CbSR-CuJ.js")
- const {Ft:Provider}=await import("./space-window-state-BllDpnEI.js")
- const {a:formatAge}=await import("./BotRowActivityLine-De-Ropc-.js")
+ const {Tct:Tooltip}=await import("./client-B4OL45yn.js")
+ const {tt:Provider}=await import("./space-window-state-CqgV1v4C.js")
+ const {a:formatAge}=await import("./BotRowActivityLine-MYhQMKZN.js")
  const ageAt=mins=>formatAge({kind:'activity',at:Date.now()-mins*60000},Date.now(),'zh-CN')
- const {u:NativeRow}=await import("./NATIVEROW")
+ const {F:NativeRow}=await import("./NATIVEROW")
  const id=(kind,key)=>JSON.stringify([kind,'local',key])
  localStorage.setItem('orca-teams.ui.1',JSON.stringify({v:1,order:[],templates:[],aliases:{},journal:{},collapsed:{},membership:{},
    secretaries:{[id('project','p1')]:id('bot','b0')}}))
@@ -73,7 +73,8 @@ try {
  const native=document.createElement('div')
  native.setAttribute('data-sidebar-bots-split','');document.body.append(native)
  const nr=root(native)
- nr.render(React.createElement(Tooltip,null,React.createElement(Provider,null,React.createElement(sb.SidebarBotsSection,{reorderable:true,onOpenBot:()=>{}}))))
+ const nativeSidebar=await import("./SidebarBotsSection-CVV6pzaM.js")
+ nr.render(React.createElement(Tooltip,null,React.createElement(Provider,null,React.createElement(nativeSidebar.SidebarBotsSection,{reorderable:true,onOpenBot:()=>{}}))))
  await new Promise(r=>setTimeout(r,1000))
  if(!native.querySelector('.ot-shell')?.shadowRoot?.querySelector('.folder')){if(!document.title.startsWith('FAIL'))throw Error('Native component mount error')}
  nr.unmount();native.remove()
@@ -94,12 +95,12 @@ def check():
    n=self.path.removeprefix(prefix)
    if self.path!=prefix+n or not self.path.startswith(prefix):return self.send_error(404)
    if not n:b=html.encode()
-   elif re.fullmatch(r'[\w.-]+\.(?:m?js|svg)',n) and (assets/n).is_file():
+   elif re.fullmatch(r'[\w.-]+\.(?:m?js|svg|webp)',n) and (assets/n).is_file():
     b=(assets/n).read_bytes()
-    if n==build.SIDE:b+=b'\nexport const orcaTeamsCheck={React:Q,store:k,render:renderTeams};'
+    if n==build.SIDE:b+=b'\nexport const orcaTeamsCheck={React:Z,store:Ie,render:renderTeams};'
    else:return self.send_error(404)
    self.send_response(200)
-   self.send_header('Content-Type','image/svg+xml' if n.endswith('.svg') else 'text/javascript' if n else 'text/html; charset=utf-8')
+   self.send_header('Content-Type','image/webp' if n.endswith('.webp') else 'image/svg+xml' if n.endswith('.svg') else 'text/javascript' if n else 'text/html; charset=utf-8')
    self.send_header('Content-Security-Policy',"default-src 'self'; img-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'none'")
    self.send_header('Content-Length',str(len(b)));self.end_headers()
    self.wfile.write(b)

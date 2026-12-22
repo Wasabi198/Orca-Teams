@@ -1,8 +1,10 @@
-param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official,[switch]$Isolated,[switch]$Prepare)
+param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official,[switch]$Isolated,[switch]$Prepare,[switch]$BackupOnly)
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
 if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
-$desktop=Join-Path $Base '.local\desktop-v024'
+$desktop=Join-Path $Base '.local\desktop-v025'
+$bound=-not ($UseExisting -or $ProfileRoot -or $Isolated)
+if ($BackupOnly -and (-not $bound -or $Check -or $Prepare)) {exit 2}
 $stock=$env:LOCALAPPDATA
 $state=Join-Path $Base '.local\update-state.json'
 $python=(Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1).Source
@@ -12,9 +14,10 @@ function Resolve-TeamsDesktop([string]$Action) {
     $bytes=for($i=0;$i -lt $hex.Length;$i+=2){[Convert]::ToByte($hex.Substring($i,2),16)}
     [Text.Encoding]::UTF8.GetString([byte[]]$bytes)
 }
-if (-not $Isolated -and -not $Official -and $python -and [IO.File]::Exists($state)) {
+if (-not $Isolated -and $python -and [IO.File]::Exists($state)) {
     $desktop=Resolve-TeamsDesktop 'view'
 }
+$customDesktop=$desktop
 $mode='custom'
 if ($Official) {
     $desktop=Join-Path $env:LOCALAPPDATA 'Programs\orca'
@@ -58,6 +61,7 @@ $previous=@((Join-Path $Base '.local\desktop-v020\Orca.exe'),(Join-Path $Base '.
 $previous+=Join-Path $Base '.local\desktop-v021\Orca.exe'
 $previous+=Join-Path $Base '.local\desktop-v022\Orca.exe'
 $previous+=Join-Path $Base '.local\desktop-v023\Orca.exe'
+$previous+=Join-Path $Base '.local\desktop-v024\Orca.exe'
 if ($python -and -not $Official -and -not $Isolated) {
     $profileEnv.ORCA_TEAMS_ROOT=$Base
     $profileEnv.ORCA_TEAMS_STOCK=$stock
@@ -98,6 +102,14 @@ try {
         exit $block
     }
     if ($Check) {Write-Output 'OK | executable found | no window launched';return}
+    if ($bound -and ($BackupOnly -or [IO.File]::Exists((Join-Path $Base '.local\shared-guard.enabled')))) {
+        if (-not $python) {exit 39}
+        $purpose=if ($BackupOnly) {'both'} elseif ($Official) {'official'} else {'teams'}
+        & $python -I -B (Join-Path $PSScriptRoot 'shared_profile.py') $data $customDesktop (Join-Path $stock 'Programs\orca') $purpose
+        if ($LASTEXITCODE -eq 38) {exit 38}
+        if ($LASTEXITCODE -ne 0) {exit 39}
+    }
+    if ($BackupOnly) {return}
     if ($profileEnv.ORCA_TEAMS_ROOT -and [IO.File]::Exists($state)) {
         $selected=Resolve-TeamsDesktop 'launch'
         if ($selected -ne $desktop) {throw 'Version changed during launch'}

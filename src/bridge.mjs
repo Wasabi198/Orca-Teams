@@ -1,4 +1,4 @@
-// Adapt the local Orca 1.4.310 renderer. The assembler verifies the exact input
+// Adapt the local Orca 1.4.318 renderer. The assembler verifies the exact input
 // digests before combining these functions with the user's own desktop copy.
 export function makeBridge(get, create, chat, openGroup, createGroup, refresh, list, folder, tree){
  return {

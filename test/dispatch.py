@@ -7,11 +7,11 @@ import build,notification_policy as policy
 fixture="""
 const assert=require('node:assert/strict')
 const orcaTeamsUpdate={mainWindow:()=>null}
-const T={Ku:x=>x.enabled,Vu:()=>true,Uu:()=>({title:'probe',body:'probe'})},s={}
+const x={$g:x=>x.enabled,vh:()=>true,Xg:()=>({title:'probe',body:'probe'})},o={}
 function probe(mode,platform,enabled,read,expected){
  process.env.ORCA_TEAMS_TOAST_MODE=mode
  let sends=0,tray=0,reserved=0
- const channel=es({
+ const channel=Pt({
    platform,now:()=>100,readNotificationSettings:()=>({enabled,mutedNotificationSourceIds:[]}),
    wasRead:()=>read,findActiveWindow:()=>null,isWindowVisible:()=>false,
    setTrayAttention:()=>tray++,isNotificationSupported:()=>true,
@@ -33,7 +33,7 @@ probe('inbox','linux',true,false,true)
 process.env.ORCA_TEAMS_TOAST_MODE='inbox'
 const calls=[]
 const window={isFocused:()=>true,webContents:{isDestroyed:()=>false,isCrashed:()=>false,send:(...args)=>calls.push(args)}}
-const ch=es({platform:'win32',now:()=>1,readNotificationSettings:()=>({enabled:true,mutedNotificationSourceIds:['quiet'],suppressWhenFocused:true}),
+const ch=Pt({platform:'win32',now:()=>1,readNotificationSettings:()=>({enabled:true,mutedNotificationSourceIds:['quiet'],suppressWhenFocused:true}),
  findActiveWindow:()=>window,isWindowVisible:()=>true,wasRead:c=>c.read})
 const sample={source:'agent-task-complete',agentState:'done',worktreeId:'folder:foo',notificationId:'evt'}
 for(const patch of [{isActiveWorktree:true},{read:true},{notificationSourceId:'quiet'},{agentState:'blocked'},{agentTurnOutcome:'failure'}])ch.dispatch({...sample,...patch})
@@ -48,7 +48,7 @@ if __name__=='__main__':
     actual=policy.extract((build.APP/'resources/app.asar').read_bytes())
     assert actual==policy.transform(original)
     text=actual.decode('utf8')
-    start=text.index('function es(e){let t=new Map,n=new Map')
-    stop=text.index('var ts=e.r({startWslMoveStartupInMain',start)
+    start=text.index('function Pt(e){let t=new Map,r=new Map')
+    stop=text.index('var Ft=e.r({prepareCodexPinnedLaunchHome',start)
     sp.run(['node','-'],input=(text[start:stop]+fixture).encode('utf8'),
            creationflags=sp.CREATE_NO_WINDOW,check=True)

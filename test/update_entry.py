@@ -6,17 +6,17 @@ from pathlib import Path
 import desktop,build,notification_policy
 
 def run(online):
-    body=notification_policy.extract((build.APP/'resources/app.asar').read_bytes()).decode()
+    body=notification_policy.extract((build.APP/'resources/app.asar').read_bytes(),notification_policy.UPDATES).decode()
     init=body[:body.index('const e=require("./node-rolldown-runtime')]
-    start=body.index('function Gv(e){')
-    entry=body[start:body.index('function Kv(){',start)]
+    start=body.index('function t3(e){')
+    entry=body[start:body.index('function n3(){',start)]
     assert 'return orcaTeamsUpdate.check()' in entry and len(entry)<100
     assert 'return orcaTeamsUpdate.start(this)' in body
     setup=r"""
 const {app,dialog}=require('electron'),fs=require('fs'),path=require('path')
 app.setPath('userData',path.join(process.cwd(),'data'))
 app.disableHardwareAcceleration()
-app.setVersion('1.4.310')
+app.setVersion('1.4.318')
 let seen=''
 dialog.showMessageBox=async opts=>{seen=opts.message+'\n'+opts.detail;return {response:opts.cancelId}}
 function finish(s){fs.writeFileSync('result.txt',s);app.exit(s.startsWith('PASS')?0:1)}
@@ -27,9 +27,9 @@ setTimeout(()=>finish('FAIL timeout'),60000)
     desktop.MAIN=setup+init+entry+r"""
 app.whenReady().then(async()=>{
     orcaTeamsUpdate.start({getEffectiveAutomaticUpdateMode:()=>'off'})
-    await Gv()
+    await t3()
     const mode=orcaTeamsUpdate.status()
-    if(!seen.includes('Teams   0.2.4')||seen.includes('ENOENT'))return finish('FAIL '+seen)
+    if(!seen.includes('Teams   0.2.5')||seen.includes('ENOENT'))return finish('FAIL '+seen)
     finish('PASS '+mode+' '+seen)
 }).catch(()=>finish('FAIL rejected'))
 """

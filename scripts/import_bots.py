@@ -1,4 +1,4 @@
-"""Offline import of reviewed local Codex bot packages for Orca Teams 1.4.310."""
+"""Offline import of reviewed local Codex bot packages for Orca Teams 1.4.318."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -131,8 +131,8 @@ def check_name(name, names):
 
 
 def install(base, plan, output, apply):
-    desktop = LOCAL / 'desktop-v024/resources/app.asar.unpacked/out'
-    require(json.loads((desktop / 'package.json').read_bytes())['version'] == '1.4.310', 'Wrong version')
+    desktop = LOCAL / 'desktop-v025/resources/app.asar.unpacked/out'
+    require(json.loads((desktop / 'package.json').read_bytes())['version'] == '1.4.318', 'Wrong version')
     runtime = Path((LOCAL / 'shared-profile.txt').read_text('utf-8-sig').strip())
     profile = runtime / 'profile'
     root = profile / 'bots'

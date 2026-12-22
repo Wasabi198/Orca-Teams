@@ -44,10 +44,10 @@ internal static class QuietLauncher {
             RedirectStandardOutput=true, RedirectStandardError=true, RedirectStandardInput=true
         };
     }
-    static int Run(bool check) {
+    static int Run(bool check, bool official) {
         string ps = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
         string script = Path.Combine(Root, @"scripts\Start-Teams.ps1");
-        var info=Info(ps,"-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File \""+script+"\""+(check?" -Check":" -Prepare"));
+        var info=Info(ps,"-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -File \""+script+"\""+(official?" -Official":"")+(check?" -Check":" -Prepare"));
         info.WindowStyle=ProcessWindowStyle.Hidden;
         if (Directory.Exists(Local)) info.EnvironmentVariables["TEMP"]=info.EnvironmentVariables["TMP"]=Local;
         using (var prep = Process.Start(info))
@@ -56,9 +56,9 @@ internal static class QuietLauncher {
             string plan=null;
             try {
                 var timer=Stopwatch.StartNew();
-                while (timer.ElapsedMilliseconds < 30000) {
+                while (timer.ElapsedMilliseconds < 300000) {
                     var line=prep.StandardOutput.ReadLineAsync();
-                    if (!line.Wait(Math.Max(1,30000-(int)timer.ElapsedMilliseconds))) return 36;
+                    if (!line.Wait(Math.Max(1,300000-(int)timer.ElapsedMilliseconds))) return 36;
                     if (line.Result==null) break;
                     if (!check && line.Result.StartsWith("READY ",StringComparison.Ordinal)) {
                         plan=line.Result.Substring(6); break;
@@ -99,14 +99,17 @@ internal static class QuietLauncher {
     }
     [STAThread]
     static int Main(string[] args) {
-        bool check=args.Length==1 && args[0]=="--check";
-        if (args.Length!=0 && !check) return 2;
+        bool check=Array.IndexOf(args,"--check")>=0;
+        bool official=Array.IndexOf(args,"--official")>=0;
+        if (args.Length!=(check?1:0)+(official?1:0)) return 2;
         int rc;
-        try {rc=Run(check);} catch (Exception) {rc=1;}
+        try {rc=Run(check,official);} catch (Exception) {rc=1;}
         if (!check && rc!=0) {
             Record("launch-error-"+rc);
             string message;
             switch(rc) {
+                case 38: message="官方版和 Teams 内核版本不一致。为保护共用资料，已暂停切换，请先更新适配。";break;
+                case 39: message="共用资料备份未通过检查。请确认磁盘空间、Python 3.12 和资料目录。";break;
                 case 33: message="Orca 正在运行。请保存工作并从托盘退出后再切换版本。";break;
                 case 34: message="旧定制版仍在运行。请先保存工作，并从托盘完全退出旧版。";break;
                 case 35: message="未找到团队资料。请检查 .local\\shared-profile.txt 中的目录。";break;

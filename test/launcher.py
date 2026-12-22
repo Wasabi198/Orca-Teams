@@ -21,7 +21,7 @@ def sandbox_checks(base):
     # Both desktop paths contain empty placeholders. Intercept the launch in the copy.
     scripts = base / 'scripts'
     scripts.mkdir()
-    custom = base / '.local/desktop-v024/Orca.exe'
+    custom = base / '.local/desktop-v025/Orca.exe'
     official = base / 'stock/Programs/orca/Orca.exe'
     for exe in (custom, official):
         exe.parent.mkdir(parents=True)
@@ -40,7 +40,7 @@ def sandbox_checks(base):
         target.parent.mkdir(parents=True)
     bad.write_bytes(b'Not Found')
     shutil.copyfile(system/'where.exe',good)
-    source = (root/'scripts/Start-Teams.ps1').read_text(encoding='ascii')
+    source = (root/'scripts/Start-Teams.ps1').read_text(encoding='ascii').replace('OrcaTeamsDesktopHandoff','OrcaTeamsLaunchTest'+str(os.getpid()))
     assert source.count('& $exe $argument') == 1
     spy = r"""
     function Test-Dispatch([string]$Arg) {

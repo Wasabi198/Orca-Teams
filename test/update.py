@@ -15,12 +15,12 @@ def run():
     with tempfile.TemporaryDirectory(dir=u.LOCAL) as tmp:
         folder=Path(tmp).resolve()
         assert folder.parent==u.LOCAL
-        with patch.multiple(u,LOCAL=folder,STATE=folder/'update-state.json',BASE='0.2.3'):
+        with patch.multiple(u,LOCAL=folder,STATE=folder/'update-state.json',BASE='0.2.4'):
             old=u.slot(u.BASE)
             (old/'resources').mkdir(parents=True)
             (old/'Orca.exe').write_bytes(b'previous')
             (old/'resources/app.asar').write_bytes(b'backup')
-            target='0.2.4'
+            target='0.2.5'
             new=u.slot(target)
             oid='f'*40
             rejects(lambda:u.slot('../test'))
@@ -30,7 +30,7 @@ def run():
                     rejects(lambda:u.install(u.BASE,target,oid))
                 with patch.object(u,'release',side_effect=ValueError('bad signature')):
                     assert u.check(u.BASE)['mode']=='unverified'
-                with patch.object(u,'release',return_value=('1.4.310',{'scripts/build.py':b'raise ValueError("build failed")'})):
+                with patch.object(u,'release',return_value=('1.4.318',{'scripts/build.py':b'raise ValueError("build failed")'})):
                     assert u.check(u.BASE)['mode']=='available'
                     rejects(lambda:u.install(u.BASE,target,oid))
                 assert not u.STATE.exists()
@@ -39,7 +39,7 @@ def run():
                 files={p.relative_to(u.ROOT).as_posix():p.read_bytes()
                     for sub in ['scripts','src'] for p in (u.ROOT/sub).iterdir()
                     if u.re.fullmatch(u.ALLOWED,p.relative_to(u.ROOT).as_posix())}
-                with patch.object(u,'release',return_value=('1.4.310',files)):
+                with patch.object(u,'release',return_value=('1.4.318',files)):
                     u.install(u.BASE,target,oid)
                 assert build.verify_install(new)==build.build()
             else:

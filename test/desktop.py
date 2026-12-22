@@ -38,12 +38,12 @@ const fail=e=>document.title='FAIL '+String(e?.message||e).slice(0,190)
 window.addEventListener('error',e=>fail(e.error||e.message))
 try{
  const url=BASE
- const app=await import(url+'App-B9wldr1J.js')
- const sb=await import(url+'SidebarBotsSection-DHg_jQ8c.js')
+ const app=await import(url+'App-BMgtZmvP.js')
+ const sb=await import(url+'SidebarBotsSection-CVV6pzaM.js')
  if(!app.localTeamApi?.teamHome||!app.localTeamApi.pack?.teamEncode) throw Error('Missing transfer bridge')
- const {oct:Tooltip,wFt:getReact,S:store}=await import(url+'client-CbSR-CuJ.js')
- const {Ft:Provider}=await import(url+'space-window-state-BllDpnEI.js')
- const {t:root}=await import(url+'react-renderer-root-DsgUlLav.js')
+ const {Tct:Tooltip,wIt:getReact,z:store}=await import(url+'client-B4OL45yn.js')
+ const {tt:Provider}=await import(url+'space-window-state-CqgV1v4C.js')
+ const {t:root}=await import(url+'react-renderer-root-BEzFyiTP.js')
  const R=getReact(),h=R.createElement
  const repos=[{id:'one',displayName:'Smoke'}]
  store.setState({repos,projects:[{id:'team',displayName:'Smoke',sourceRepoIds:['one']}],projectHostSetups:[],worktreesByRepo:{one:[{id:'ws',displayName:'Test workspace'}]},folderWorkspaces:[]})
@@ -92,7 +92,7 @@ try{
  if(!node.hasAttribute('data-teams'))throw Error('Return failed')
  const badge=document.createElement('div')
  document.body.append(badge)
- root(badge).render(h(app.iv,{bot:{name:'Test',id:'mock',hostId:'local',avatar:'mascot:J1'}}))
+ root(badge).render(h((await import(url+'BotAvatar-RL6zlaeI.js')).t,{bot:{name:'Test',id:'mock',hostId:'local',avatar:'mascot:J1'}}))
  await new Promise(resolve=>setTimeout(resolve,650))
  const image=badge.querySelector('img')
  if(!image?.complete||!image.naturalWidth)throw Error('Native ASAR mascot failed to load')

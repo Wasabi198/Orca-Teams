@@ -265,10 +265,9 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
  }
  function paint(){
    const r=groups(data,t,find.value),frag=document.createDocumentFragment(),faces=[],times=[]
-   const botsByHost=new Map()
+   const faceBots=[]
    if(showFaces)for(const x of data.members)if(x.kind==='bot'){
-     if(!botsByHost.has(x.host))botsByHost.set(x.host,new Map())
-     botsByHost.get(x.host).set(x.id,x.raw)
+     faceBots.push(x.raw)
    }
    const lead=btn('总秘书','跨项目汇总与交接',manager,'lead')
    lead.prepend(el('span','diamond','✦'))
@@ -297,7 +296,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
          const slot=el('slot','',tag)
          slot.name='face-'+faces.length
          icon.append(slot)
-         if(showFaces)faces.push({slot:slot.name,key:JSON.stringify([p.key,x.key]),item:x,bots:botsByHost.get(x.host)})
+         if(showFaces)faces.push({slot:slot.name,key:JSON.stringify([p.key,x.key]),item:x,bots:faceBots})
          label.append(icon,el('span','name',x.name))
          if(role)label.append(el('small','role',role))
          if(locate(x,t).length>1)label.append(el('small','shared','共享'))
