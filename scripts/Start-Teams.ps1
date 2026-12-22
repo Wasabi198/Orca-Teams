@@ -2,7 +2,7 @@ param([switch]$Check,[switch]$UseExisting,[string]$ProfileRoot,[switch]$Official
 $ErrorActionPreference='Stop'
 $Base=Split-Path -Parent $PSScriptRoot
 if ($Isolated -and ($Official -or $UseExisting -or $ProfileRoot)) {exit 2}
-$desktop=Join-Path $Base '.local\desktop-v023'
+$desktop=Join-Path $Base '.local\desktop-v024'
 $stock=$env:LOCALAPPDATA
 $state=Join-Path $Base '.local\update-state.json'
 $python=(Get-Command python.exe -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\WindowsApps\*' } | Select-Object -First 1).Source
@@ -57,6 +57,7 @@ $previous=@((Join-Path $Base '.local\desktop-v020\Orca.exe'),(Join-Path $Base '.
 . (Join-Path $PSScriptRoot 'Codex-Path.ps1')
 $previous+=Join-Path $Base '.local\desktop-v021\Orca.exe'
 $previous+=Join-Path $Base '.local\desktop-v022\Orca.exe'
+$previous+=Join-Path $Base '.local\desktop-v023\Orca.exe'
 if ($python -and -not $Official -and -not $Isolated) {
     $profileEnv.ORCA_TEAMS_ROOT=$Base
     $profileEnv.ORCA_TEAMS_STOCK=$stock

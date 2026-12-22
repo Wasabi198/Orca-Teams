@@ -4,15 +4,33 @@ import {bubbleSamples,createChime} from '../src/chime.mjs'
 import {completionCue} from '../src/chime-main.mjs'
 
 test('bubble is bounded, smooth at both ends and audibly distinct',()=>{
- const kinds=['bubble','soft','pair'].map(k=>bubbleSamples(48000,k))
+ const kinds=['bubble','soft','pair','glass','pop','round'].map(k=>bubbleSamples(48000,k))
  for(const wave of kinds){
    assert.ok(wave.length<=48000*.6)
    assert.equal(wave[0],0)
-   assert.equal(wave.at(-1),0)
+   assert.ok(Math.abs(wave.at(-1))<1e-6)
    assert.ok(wave.every(v=>Math.abs(v)<.7))
  }
  assert.notDeepEqual(kinds[0],kinds[1])
  assert.ok(kinds[2].some((v,i)=>i>8500&&Math.abs(v)>.1))
+})
+test('new presets reach the peak sooner with a brighter onset than the original',()=>{
+ const profile=kind=>{
+   const x=bubbleSamples(48000,kind)
+   let peak=0,energy=0,delta=0
+   for(let i=1;i<x.length;i++){
+     if(Math.abs(x[i])>Math.abs(x[peak]))peak=i
+     energy+=x[i]**2
+     delta+=(x[i]-x[i-1])**2
+   }
+   return {peak,brightness:delta/energy}
+ }
+ const old=profile('round')
+ for(const name of ['bubble','glass','pop']){
+   const tone=profile(name)
+   assert.ok(tone.peak<old.peak/2)
+   assert.ok(tone.brightness>old.brightness*1.7)
+ }
 })
 test('only successful, unique completions send scope ids',()=>{
  const cue=completionCue(),received=[]

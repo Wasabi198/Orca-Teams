@@ -1,5 +1,31 @@
-// One short, rising water drop. Integrating frequency keeps the attack click-free.
+// Short pitch lift, a rim transient and a separately decaying glass resonance.
+function brightDrop(rate,kind){
+ const glass=kind==='glass',pop=kind==='pop'
+ const seconds=glass?.285:pop?.145:.205
+ const out=new Float32Array(Math.round(seconds*rate))
+ const hz=glass?1568:pop?1900:1661
+ const rise=glass?.003:pop?.006:.008
+ const depth=glass?.20:pop?.62:.46
+ const decay=glass?.050:pop?.024:.036
+ const rim=glass?3951:pop?3040:3520
+ const strength=glass?.535:pop?.895:.738
+ const tau=2*Math.PI
+ for(let i=0;i<out.length;i++){
+   const t=i/rate
+   const phase=tau*hz*(t-depth*rise*(1-Math.exp(-t/rise)))
+   const body=Math.sin(phase)*Math.exp(-t/decay)
+   const edge=(.36*Math.sin(phase*2.02)+.14*Math.sin(phase*3.09))*Math.exp(-t/.008)
+   const ring=(glass?.46:pop?.17:.33)*Math.sin(tau*rim*t)*Math.exp(-t/(glass?.032:.014))
+   const tick=.19*Math.sin(tau*5070*t)*Math.exp(-t/.0024)
+   const attack=1-Math.exp(-t/.00052)
+   const transient=strength*(body+edge+ring+tick)*attack*attack
+   out[i]=.74*Math.tanh(transient/.74)*Math.min(1,(out.length-1-i)/(.012*rate))
+ }
+ return out
+}
+
 export function bubbleSamples(rate=48000,kind='bubble'){
+ if(['bubble','glass','pop'].includes(kind))return brightDrop(rate,kind)
  const twice=kind==='pair', low=kind==='soft'
  const pcm=new Float32Array(Math.round(rate*(twice?.56:.36)))
  function drop(at,base,level){
@@ -25,7 +51,7 @@ export function createChime(port,storage=localStorage,context=()=>new AudioConte
    let s={}
    try{s=JSON.parse(storage.getItem(key))||{}}catch{}
    return {enabled:s.enabled!==false,volume:Number.isFinite(s.volume)?Math.min(100,Math.max(0,s.volume)):40,
-    kind:['bubble','soft','pair','custom'].includes(s.kind)?s.kind:'bubble',
+    kind:['bubble','glass','pop','round','soft','pair','custom'].includes(s.kind)?s.kind:'bubble',
     muted:Array.isArray(s.muted)?s.muted.filter(x=>typeof x==='string'):[],
     clip:typeof s.clip==='string'?s.clip:'',label:typeof s.label==='string'?s.label:''}
  }

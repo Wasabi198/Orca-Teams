@@ -5,7 +5,7 @@ import concurrent.futures, hashlib, io, json, os, re, shutil, struct, subprocess
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL = ROOT / '.local'
 STATE = LOCAL / 'update-state.json'
-BASE = '0.2.3'
+BASE = '0.2.4'
 REMOTE = 'https://github.com/Wasabi198/Orca-Teams.git'
 API = 'https://api.github.com/repos/stablyai/orca/releases/latest'
 VER = r'(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})\.(?:0|[1-9][0-9]{0,3})'
@@ -20,7 +20,7 @@ def version(v):
 
 def slot(v):
     require(version(v)>=version(BASE))
-    p = LOCAL/'desktop-v023' if v==BASE else LOCAL/'versions'/v/'desktop'
+    p = LOCAL/'desktop-v024' if v==BASE else LOCAL/'versions'/v/'desktop'
     require(p.resolve()==p and LOCAL.resolve()==LOCAL)
     return p
 

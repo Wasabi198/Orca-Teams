@@ -48,7 +48,7 @@ def transform(raw):
     js=(Path(__file__).resolve().parents[1]/'src/update.mjs').read_bytes().replace(b'export function teamUpdater',b'function teamUpdater')
     init=b"\nconst orcaTeamsUpdate=(()=>{\n"+js+b"""
 return teamUpdater({electron:require("electron"),child:require("node:child_process"),path:require("node:path"),
- env:process.env,core:require("electron").app.getVersion(),version:"0.2.3"})
+ env:process.env,core:require("electron").app.getVersion(),version:"0.2.4"})
 })();\n"""
     return init+body
 

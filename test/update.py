@@ -15,12 +15,12 @@ def run():
     with tempfile.TemporaryDirectory(dir=u.LOCAL) as tmp:
         folder=Path(tmp).resolve()
         assert folder.parent==u.LOCAL
-        with patch.multiple(u,LOCAL=folder,STATE=folder/'update-state.json',BASE='0.2.2'):
+        with patch.multiple(u,LOCAL=folder,STATE=folder/'update-state.json',BASE='0.2.3'):
             old=u.slot(u.BASE)
             (old/'resources').mkdir(parents=True)
             (old/'Orca.exe').write_bytes(b'previous')
             (old/'resources/app.asar').write_bytes(b'backup')
-            target='0.2.3'
+            target='0.2.4'
             new=u.slot(target)
             oid='f'*40
             rejects(lambda:u.slot('../test'))

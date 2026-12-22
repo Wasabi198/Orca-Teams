@@ -58,7 +58,7 @@ function Get-AppxPackage {return @()}
         env=dict(os.environ,TEMP=tmp,TMP=tmp,LOCALAPPDATA=str(base/'stock'),ORCA_PAIRING_CODE='fake')
         sp.run([str(CSC),'/nologo','/target:exe','/out:Probe.exe','Probe.cs'],cwd=tmp,env=env,check=True,creationflags=sp.CREATE_NO_WINDOW)
         local=base/'.local'
-        exe=local/'desktop-v023/Orca.exe'
+        exe=local/'desktop-v024/Orca.exe'
         exe.parent.mkdir(parents=True)
         shutil.copyfile(base/'Probe.exe',exe)
         profile=base/'资料 & data'
@@ -87,8 +87,8 @@ function Get-AppxPackage {return @()}
             (fixture/'data').mkdir()
             assets=(build.APP/build.RENDER).as_uri()+'/'
             (fixture/'fixture.html').write_text(desktop.PAGE.replace('BASE',json.dumps(assets)),encoding='utf8')
-            assert "desktop-v023" in launch
-            (scripts/'Start-Teams.ps1').write_text(launch.replace('desktop-v023','electron-check'),encoding='ascii')
+            assert "desktop-v024" in launch
+            (scripts/'Start-Teams.ps1').write_text(launch.replace('desktop-v024','electron-check'),encoding='ascii')
             for key in list(env):
                 if key.startswith(('ORCA_', 'ELECTRON_')):del env[key]
             env.update(USERPROFILE=tmp,HOME=tmp,APPDATA=tmp)

@@ -52,7 +52,7 @@ export function mount(root, host, css, storage=localStorage,showFaces=null,ages=
    const on=el('label','ck','成功完成任务时播放'),enabled=el('input')
    enabled.type='checkbox';enabled.checked=draft.enabled;on.prepend(enabled)
    add(on,tip('只在本机播放。沿用 Orca 的通知来源、专注和静音规则，不需要打开 Windows 通知。'))
-   const items=[['bubble','清透气泡'],['soft','柔和水滴'],['pair','双气泡']]
+   const items=[['bubble','清脆气泡'],['glass','玻璃轻叮'],['pop','短促泡泡'],['round','圆润气泡（旧版）'],['soft','柔和水滴'],['pair','双气泡']]
    if(draft.clip)items.push(['custom',draft.label||'我的声音'])
    const kind=select('声音',items,draft.kind)
    const upload=el('input')

@@ -16,7 +16,7 @@ def test():
  let count=0
  const start=AudioBufferSourceNode.prototype.start
  AudioBufferSourceNode.prototype.start=function(...args){
-   if(this.buffer?.numberOfChannels===1&&this.buffer.length===17280)count++
+   if(this.buffer?.numberOfChannels===1&&this.buffer.length===9840)count++
    return start.apply(this,args)
  }
  const wait=ms=>new Promise(r=>setTimeout(r,ms))
@@ -25,6 +25,9 @@ def test():
  const sound=app.localTeamApi.chime
  if(!sh.querySelector('dialog[open] .sound-actions'))throw Error('sound settings missing')
  if(sh.querySelector('select').value!=='bubble')throw Error('bubble not default')
+ for(const id of ['bubble','glass','pop','round','soft','pair']){
+   if(!sh.querySelector('select option[value="'+id+'"]'))throw Error('missing preset '+id)
+ }
  cue()
  await wait(600)
  if(count!==1)throw Error('background sound count '+count)

@@ -9,7 +9,7 @@ SRC = ROOT / 'src'
 LOCAL = ROOT / '.local'
 import archive,notification_policy
 BASE = LOCAL / 'desktop'
-APP = LOCAL / 'desktop-v023'
+APP = LOCAL / 'desktop-v024'
 ORIGINAL = Path(os.environ['LOCALAPPDATA']) / 'Programs' / 'orca'
 BACKUP=LOCAL/'official-update-1.4.318/previous-1.4.310'
 if BACKUP.is_dir() and BACKUP.resolve()==BACKUP and hashlib.sha256((BACKUP/'resources/app.asar').read_bytes()).hexdigest()=='8f5bb4ba2229bc9bfa3eebf0443fe58a674c4c1e7f14a1be16b30bac1c792d67':
@@ -130,7 +130,7 @@ def stage_static(src,dst):
 def assemble():
  ensure_local()
  files=build()
- marker=LOCAL/'desktop-v023.owned'
+ marker=LOCAL/'desktop-v024.owned'
  source=(ORIGINAL/'resources/app.asar').read_bytes()
  patched=notification_policy.update(source)
  rebuilt=archive.update(patched,packaged(files))
